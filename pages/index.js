@@ -1,0 +1,4559 @@
+import React, { useState, useRef, useEffect } from "react";
+import Head from "next/head";
+import Link from "next/link";
+
+export default function Home() {
+  // Service selection state
+  const [activeService, setActiveService] = useState('trimming');
+  const [showProfileDropdown, setShowProfileDropdown] = useState(false);
+  const profileDropdownRef = useRef(null);
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (profileDropdownRef.current && !profileDropdownRef.current.contains(event.target)) {
+        setShowProfileDropdown(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
+  
+  // Shared states
+  const [file, setFile] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  
+  // SRT service states
+  const [language, setLanguage] = useState('en');
+  
+  // Caption service states
+  const [captions, setCaptions] = useState(null);
+  const [imageFile, setImageFile] = useState(null);
+  const [captionStyle, setCaptionStyle] = useState('engaging');
+  const [brandTone, setBrandTone] = useState('professional');
+  const [targetAudience, setTargetAudience] = useState('general');
+  const [customPrompt, setCustomPrompt] = useState('');
+  const [selectedPlatforms, setSelectedPlatforms] = useState([]);
+  
+  // User Profile states
+  const [userProfile, setUserProfile] = useState({
+    brandName: '',
+    brandDescription: '',
+    brandValues: '',
+    targetAudience: '',
+    brandVoice: '',
+    contentGoals: '',
+    brandPersonality: '',
+    industry: '',
+    previousCaptions: '',
+    doNotUse: '',
+    mustInclude: ''
+  });
+  
+  // Resizer service states
+  const [resizerFile, setResizerFile] = useState(null);
+  const [aspectRatio, setAspectRatio] = useState('16:9');
+  const [cropMethod, setCropMethod] = useState('center');
+  
+  // YouTube Downloader service states
+  const [youtubeUrl, setYoutubeUrl] = useState('');
+  const [youtubeResult, setYoutubeResult] = useState(null);
+  
+  // Thumbnail Generator service states
+  const [thumbnailFile, setThumbnailFile] = useState(null);
+  const [thumbnailResults, setThumbnailResults] = useState(null);
+  const [thumbnailVideoUrl, setThumbnailVideoUrl] = useState(null);
+  const [thumbnailVideoDuration, setThumbnailVideoDuration] = useState(0);
+  const [selectedTimestamp, setSelectedTimestamp] = useState(null);
+  
+  // Video ref for thumbnail preview
+  const thumbnailVideoRef = useRef(null);
+  
+  // Helper function to format time
+  const formatTime = (seconds) => {
+    if (!seconds || seconds < 0) return '0:00';
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const secs = Math.floor(seconds % 60);
+    
+    if (hours > 0) {
+      return `${hours}:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    } else {
+      return `${minutes}:${secs.toString().padStart(2, '0')}`;
+    }
+  };
+  
+  // Handle video scrubber
+  const handleScrubberChange = (e) => {
+    if (!thumbnailVideoRef.current) return;
+    const time = parseFloat(e.target.value);
+    thumbnailVideoRef.current.currentTime = time;
+    setSelectedTimestamp(time);
+  };
+  
+  // Transcript Generation service states
+  const [transcriptFile, setTranscriptFile] = useState(null);
+  const [transcriptResults, setTranscriptResults] = useState(null);
+  const [transcriptLanguage, setTranscriptLanguage] = useState('en');
+  
+  
+  // Trimming service states
+  const [cuts, setCuts] = useState([{ id: 1, startTime: "", endTime: "" }]);
+  const [nextCutId, setNextCutId] = useState(2);
+  
+  // Video preview states
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [hoverTime, setHoverTime] = useState(null);
+  const videoRef = useRef(null);
+
+  // Video preview functions
+  const handleTimeUpdate = () => {
+    if (videoRef.current) {
+      setCurrentTime(videoRef.current.currentTime);
+    }
+  };
+
+  const handleLoadedMetadata = () => {
+    if (videoRef.current) {
+      setDuration(videoRef.current.duration);
+      // Start video preview at 1 second to avoid black frames
+      videoRef.current.currentTime = 1;
+    }
+  };
+
+  const handlePlayPause = () => {
+    if (videoRef.current) {
+      if (isPlaying) {
+        videoRef.current.pause();
+      } else {
+        videoRef.current.play();
+      }
+      setIsPlaying(!isPlaying);
+    }
+  };
+
+  const handleTimelineClick = (e) => {
+    if (videoRef.current && duration > 0) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const percentage = clickX / rect.width;
+      const newTime = percentage * duration;
+      videoRef.current.currentTime = newTime;
+      setCurrentTime(newTime);
+    }
+  };
+
+  const handleTimelineHover = (e) => {
+    if (duration > 0) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const hoverX = e.clientX - rect.left;
+      const percentage = hoverX / rect.width;
+      const time = percentage * duration;
+      setHoverTime(time);
+    }
+  };
+
+  const handleTimelineLeave = () => {
+    setHoverTime(null);
+  };
+
+  const parseTimeToSeconds = (timeStr) => {
+    const parts = timeStr.split(':').map(Number);
+    if (parts.length === 2) {
+      return parts[0] * 60 + parts[1];
+    } else if (parts.length === 3) {
+      return parts[0] * 3600 + parts[1] * 60 + parts[2];
+    }
+    return 0;
+  };
+
+  // Multiple cuts functions
+  const addCut = () => {
+    setCuts([...cuts, { id: nextCutId, startTime: "", endTime: "" }]);
+    setNextCutId(nextCutId + 1);
+  };
+
+
+  const removeCut = (id) => {
+    if (cuts.length > 1) {
+      setCuts(cuts.filter(cut => cut.id !== id));
+    }
+  };
+
+  const updateCut = (id, field, value) => {
+    console.log(`Updating cut ${id}, field: ${field}, value: ${value}`);
+    setCuts(cuts.map(cut => 
+      cut.id === id ? { ...cut, [field]: value } : cut
+    ));
+  };
+
+
+  const handleFileChange = (e) => {
+    const selectedFile = e.target.files[0];
+    processFile(selectedFile);
+  };
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const handleDragEnter = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const handleDragLeave = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    
+    const files = e.dataTransfer.files;
+    if (files.length > 0) {
+      processFile(files[0]);
+    }
+  };
+
+  // Image-specific drag handlers
+  const handleImageDragOver = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const handleImageDragEnter = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const handleImageDragLeave = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const handleImageDrop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const files = e.dataTransfer.files;
+    if (files.length > 0) {
+      processFile(files[0]);
+    }
+  };
+
+  const togglePlatform = (platform) => {
+    setSelectedPlatforms(prev => 
+      prev.includes(platform) 
+        ? prev.filter(p => p !== platform)
+        : [...prev, platform]
+    );
+  };
+
+  const processResizerFile = (selectedFile) => {
+    if (selectedFile) {
+      const isVideo = selectedFile.type.startsWith('video/');
+      if (isVideo) {
+        if (selectedFile.size > 10 * 1024 * 1024 * 1024) { // 10GB limit
+          setError("File size must be less than 10GB");
+          return;
+        }
+        setResizerFile(selectedFile);
+        setError("");
+      } else {
+        setError("Please select a valid video file");
+      }
+    }
+  };
+
+
+  const processTranscriptFile = (selectedFile) => {
+    if (selectedFile) {
+      const isVideo = selectedFile.type.startsWith('video/');
+      if (isVideo) {
+        if (selectedFile.size > 10 * 1024 * 1024 * 1024) { // 10GB limit
+          setError("File size must be less than 10GB");
+          return;
+        }
+        setTranscriptFile(selectedFile);
+        setTranscriptResults(null); // Clear previous results
+        setError("");
+      } else {
+        setError("Please select a valid video file");
+      }
+    }
+  };
+
+  const processThumbnailFile = (selectedFile) => {
+    if (selectedFile) {
+      const isVideo = selectedFile.type.startsWith('video/');
+      if (isVideo) {
+        if (selectedFile.size > 10 * 1024 * 1024 * 1024) { // 10GB limit
+          setError("File size must be less than 10GB");
+          return;
+        }
+        setThumbnailFile(selectedFile);
+        setThumbnailResults(null); // Clear previous results
+        setSelectedTimestamp(null); // Clear selected timestamp
+        setError("");
+        
+        // Create video URL for preview
+        const url = URL.createObjectURL(selectedFile);
+        setThumbnailVideoUrl(url);
+        
+        // Get video duration
+        const video = document.createElement('video');
+        video.preload = 'metadata';
+        video.onloadedmetadata = () => {
+          setThumbnailVideoDuration(video.duration);
+        };
+        video.src = url;
+      } else {
+        setError("Please select a valid video file");
+      }
+    }
+  };
+
+
+
+  const processFile = (selectedFile) => {
+    if (selectedFile) {
+      const isVideo = selectedFile.type.startsWith('video/');
+      const isImage = selectedFile.type.startsWith('image/');
+      
+      if (isVideo) {
+        // Validate video file type
+        const allowedVideoTypes = ['video/mp4', 'video/quicktime', 'video/x-msvideo'];
+        if (!allowedVideoTypes.includes(selectedFile.type)) {
+          setError("Please select a valid video file (.mp4, .mov, .avi)");
+          setFile(null);
+          return;
+        }
+        
+        // Validate video file size (10GB limit)
+        if (selectedFile.size > 10 * 1024 * 1024 * 1024) {
+          setError("Video file size must be less than 10GB");
+          setFile(null);
+          return;
+        }
+        
+        setFile(selectedFile);
+        setError("");
+        
+        
+      } else if (isImage) {
+        // Validate image file type
+        const allowedImageTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
+        if (!allowedImageTypes.includes(selectedFile.type)) {
+          setError("Please select a valid image file (JPEG, PNG, GIF, or WebP)");
+          setImageFile(null);
+          return;
+        }
+
+        // Validate image file size (50MB limit)
+        const maxSize = 50 * 1024 * 1024; // 50MB in bytes
+        if (selectedFile.size > maxSize) {
+          setError("Image file size must be less than 50MB");
+          setImageFile(null);
+          return;
+        }
+
+        setImageFile(selectedFile);
+        setError("");
+        
+      } else {
+        setError("Please select a valid video or image file");
+        return;
+      }
+    }
+  };
+
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setSuccess("");
+
+    console.log("Form submitted with:", { file: file?.name, cuts });
+
+    // Validate that we have at least one complete cut
+    const validCuts = cuts.filter(cut => cut.startTime && cut.endTime);
+    console.log("Valid cuts:", validCuts);
+    
+    if (!file || validCuts.length === 0) {
+      setError("Please fill in all fields");
+      return;
+    }
+
+    // Validate time format for all cuts
+    const timeRegex = /^(\d{1,2}:)?\d{1,2}:\d{1,2}$/;
+    for (const cut of validCuts) {
+      console.log(`Validating cut: startTime="${cut.startTime}", endTime="${cut.endTime}"`);
+      console.log(`Start time test: ${timeRegex.test(cut.startTime)}, End time test: ${timeRegex.test(cut.endTime)}`);
+      if (!timeRegex.test(cut.startTime) || !timeRegex.test(cut.endTime)) {
+        setError("Invalid time format. Use HH:MM:SS or MM:SS (e.g., 1:30 or 00:01:30)");
+        return;
+      }
+    }
+
+    setLoading(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("cuts", JSON.stringify(validCuts));
+
+      console.log("Sending request with:", { 
+        fileName: file.name, 
+        fileSize: file.size, 
+        cuts: validCuts 
+      });
+
+      const response = await fetch("/api/cut", { 
+        method: "POST", 
+        body: formData 
+      });
+
+      console.log("Response status:", response.status, response.statusText);
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Failed to process video");
+      }
+
+      // Create download link
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      
+      // Set appropriate filename based on number of cuts
+      if (validCuts.length === 1) {
+        a.download = `clip_${Date.now()}.mp4`;
+      } else {
+        a.download = `video_clips_${Date.now()}.zip`;
+      }
+      
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      setSuccess(`Successfully downloaded ${validCuts.length} video clip(s)!`);
+      
+      // Auto-hide success message after 1 second
+      setTimeout(() => {
+        setSuccess("");
+      }, 1000);
+      
+      // Reset form
+      setFile(null);
+      setCuts([{ id: 1, startTime: "", endTime: "" }]);
+      setNextCutId(2);
+      document.getElementById('file-input').value = '';
+
+    } catch (err) {
+      setError(err.message || "An error occurred while processing the video");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSrtSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setSuccess("");
+
+    if (!file) {
+      setError("Please select a video file");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("language", language);
+
+      console.log("Sending SRT request with:", { 
+        fileName: file.name, 
+        fileSize: file.size,
+        language: language
+      });
+
+      const response = await fetch("/api/srt", { 
+        method: "POST", 
+        body: formData 
+      });
+
+      console.log("SRT Response status:", response.status, response.statusText);
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Failed to generate SRT file");
+      }
+
+      // Create download link for SRT file
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `subtitles_${Date.now()}.srt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      setSuccess("SRT file generated and downloaded successfully!");
+      
+      // Auto-hide success message after 1 second
+      setTimeout(() => {
+        setSuccess("");
+      }, 1000);
+      
+      // Reset form
+      setFile(null);
+      document.getElementById('srt-file-input').value = '';
+
+    } catch (err) {
+      setError(err.message || "An error occurred while generating SRT file");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCaptionSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setSuccess("");
+
+    if (!file && !imageFile) {
+      setError("Please select at least a video file or an image file");
+      return;
+    }
+
+    if (selectedPlatforms.length === 0) {
+      setError("Please select at least one platform for caption generation");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const formData = new FormData();
+      
+      if (file) {
+        formData.append("file", file);
+      }
+      if (imageFile) {
+        formData.append("image", imageFile);
+      }
+      
+      formData.append("language", language);
+      formData.append("captionStyle", captionStyle);
+      formData.append("brandTone", brandTone);
+      formData.append("targetAudience", targetAudience);
+      formData.append("customPrompt", customPrompt);
+      formData.append("selectedPlatforms", JSON.stringify(selectedPlatforms));
+      formData.append("userProfile", JSON.stringify(userProfile));
+
+      console.log("Sending caption request with:", { 
+        fileName: file?.name, 
+        fileSize: file?.size,
+        imageName: imageFile?.name,
+        imageSize: imageFile?.size,
+        language: language
+      });
+
+      const response = await fetch("/api/captions", { 
+        method: "POST", 
+        body: formData 
+      });
+
+      console.log("Caption Response status:", response.status, response.statusText);
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Failed to generate captions");
+      }
+
+      const captionData = await response.json();
+      
+      // Store the captions for display
+      setCaptions(captionData);
+      setSuccess("Captions generated successfully! Check the results below.");
+      
+      // Auto-hide success message after 3 seconds
+      setTimeout(() => {
+        setSuccess("");
+      }, 3000);
+      
+      // Reset form
+      setFile(null);
+      setImageFile(null);
+      document.getElementById('caption-file-input').value = '';
+
+    } catch (err) {
+      setError(err.message || "An error occurred while generating captions");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResizerSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setSuccess("");
+
+    if (!resizerFile) {
+      setError("Please select a video file");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", resizerFile);
+      formData.append("aspectRatio", aspectRatio);
+      formData.append("cropMethod", cropMethod);
+
+      const response = await fetch("/api/resize", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Failed to resize video");
+      }
+
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `resized_${resizerFile.name}`;
+      a.click();
+      URL.revokeObjectURL(url);
+
+      setSuccess("Video resized successfully!");
+      setTimeout(() => setSuccess(""), 1000);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+
+  const handleTranscriptSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setSuccess("");
+
+    if (!transcriptFile) {
+      setError("Please select a video file");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", transcriptFile);
+      formData.append("language", transcriptLanguage);
+
+      const response = await fetch("/api/transcript", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Failed to generate transcript");
+      }
+
+      const transcriptData = await response.json();
+      setTranscriptResults(transcriptData);
+      setSuccess("Transcript generated successfully!");
+      setTimeout(() => setSuccess(""), 3000);
+      
+      // Reset form
+      setTranscriptFile(null);
+      document.getElementById('transcript-file-input').value = '';
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleYouTubeSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setSuccess("");
+
+    if (!youtubeUrl.trim()) {
+      setError("Please enter a YouTube URL");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const response = await fetch("/api/youtube-download", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ url: youtubeUrl }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Failed to download video");
+      }
+
+      const downloadData = await response.json();
+      setYoutubeResult(downloadData);
+      setSuccess("Video downloaded successfully!");
+      setTimeout(() => setSuccess(""), 3000);
+      
+      // Reset form
+      setYoutubeUrl('');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleThumbnailSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setSuccess("");
+
+    if (!thumbnailFile) {
+      setError("Please select a video file");
+      return;
+    }
+
+    if (!selectedTimestamp) {
+      setError("Please select a timestamp by scrubbing through the video");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", thumbnailFile);
+      formData.append("timestamp", selectedTimestamp.toString());
+
+      const response = await fetch("/api/thumbnails", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Failed to generate thumbnails");
+      }
+
+      const thumbnailData = await response.json();
+      setThumbnailResults(thumbnailData);
+      setSuccess("Thumbnails generated successfully!");
+      setTimeout(() => setSuccess(""), 3000);
+      
+      // Reset form
+      setThumbnailFile(null);
+      setThumbnailVideoUrl(null);
+      setSelectedTimestamp(null);
+      document.getElementById('thumbnail-file-input').value = '';
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+
+  const services = [
+    { id: 'trimming', name: 'Video Trimming', icon: '✂️', description: 'Cut and trim videos with precision' },
+    { id: 'subtitles', name: 'SRT Generation', icon: '📝', description: 'Generate SRT subtitle files from video' },
+    { id: 'transcript', name: 'Transcript Generation', icon: '📄', description: 'Generate clean text transcripts from video' },
+    { id: 'captions', name: 'Caption Generator', icon: '💬', description: 'Generate social media captions from video' },
+    { id: 'resizer', name: 'Video Resizer', icon: '📐', description: 'Resize videos for different platforms' },
+    { id: 'youtube', name: 'YouTube Downloader', icon: '📺', description: 'Download YouTube videos in high quality' },
+    { id: 'thumbnails', name: 'Thumbnail Generator', icon: '🖼️', description: 'Generate thumbnails in multiple aspect ratios' },
+  ];
+
+  return (
+    <>
+      <Head>
+        <title>Vibbly</title>
+        <meta name="description" content="Professional video editing tools - trimming and subtitle generation" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+      </Head>
+
+      <div className="app-layout">
+        {/* Header */}
+        <div className="header">
+          <div className="header-content">
+            <div className="header-left">
+            </div>
+          </div>
+        </div>
+
+        {/* Sidebar */}
+        <div className="sidebar">
+          <nav className="sidebar-nav">
+            {services.map(service => (
+              <button
+                key={service.id}
+                className={`nav-item ${activeService === service.id ? 'active' : ''}`}
+                onClick={() => setActiveService(service.id)}
+              >
+                <span className="nav-icon">{service.icon}</span>
+                <div className="nav-content">
+                  <span className="nav-name">{service.name}</span>
+                  <span className="nav-description">{service.description}</span>
+                </div>
+              </button>
+            ))}
+          </nav>
+          
+          {/* Bottom Actions */}
+          <div className="sidebar-bottom">
+            <div className="settings-dropdown-container" ref={profileDropdownRef}>
+              <button 
+                className="settings-button"
+                onClick={() => setShowProfileDropdown(!showProfileDropdown)}
+              >
+                <span className="settings-icon">⚙️</span>
+              </button>
+              {showProfileDropdown && (
+                <div className="settings-dropdown">
+                  <div className="settings-dropdown-header">
+                    <div className="profile-avatar">👤</div>
+                    <div className="profile-info">
+                      <div className="profile-name">John Doe</div>
+                      <div className="profile-email">john@example.com</div>
+                    </div>
+                  </div>
+                  <div className="settings-dropdown-divider"></div>
+                  <div className="settings-dropdown-menu">
+                    <button className="settings-menu-item">
+                      <span className="menu-icon">⚙️</span>
+                      Settings
+                    </button>
+                    <button className="settings-menu-item">
+                      <span className="menu-icon">💳</span>
+                      Billing
+                    </button>
+                    <button className="settings-menu-item">
+                      <span className="menu-icon">📊</span>
+                      Usage
+                    </button>
+                    <button className="settings-menu-item">
+                      <span className="menu-icon">🔒</span>
+                      Security
+                    </button>
+                    <button className="settings-menu-item">
+                      <span className="menu-icon">❓</span>
+                      Help & Support
+                    </button>
+                    <div className="settings-dropdown-divider"></div>
+                    <Link href="/landing" className="settings-menu-item logout-item">
+                      <span className="menu-icon">🚪</span>
+                      Logout
+                    </Link>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Main Content */}
+        <div className="main-content">
+          <div className="container">
+
+            {activeService === 'trimming' && (
+              <div className="service-content">
+                <div className="service-header">
+                  <h2>Video Trimming</h2>
+                  <p>Cut and trim your videos with precision timestamps</p>
+                </div>
+                
+                <div className="form-container">
+                  <form onSubmit={handleSubmit} className="video-form">
+            <div className="form-group">
+              <label htmlFor="file-input" className="file-label">
+                <div 
+                  className="file-input-wrapper"
+                  onDragOver={handleDragOver}
+                  onDragEnter={handleDragEnter}
+                  onDragLeave={handleDragLeave}
+                  onDrop={handleDrop}
+                >
+                  <input
+                    id="file-input"
+                    type="file"
+                    accept="video/mp4,video/mov,video/avi"
+                    onChange={handleFileChange}
+                    className="file-input"
+                  />
+                  <div className="file-input-display">
+                    {file ? (
+                      <div className="file-selected">
+                        <span className="file-name">{file.name}</span>
+                        <span className="file-size">({(file.size / (1024 * 1024)).toFixed(1)} MB)</span>
+                      </div>
+                    ) : (
+                      <div className="file-placeholder">
+                        <span className="upload-icon">📁</span>
+                        <span>Choose video file or drag & drop</span>
+                        <span className="file-hint">Supports .mp4, .mov, .avi • Max 10GB</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </label>
+            </div>
+
+            <div className="cuts-section">
+              <div className="cuts-header">
+                <h3>Timestamps</h3>
+                <button type="button" onClick={addCut} className="add-cut-btn">
+                  ➕ Add Another
+                </button>
+              </div>
+              
+              {cuts.map((cut, index) => (
+                <div key={cut.id} className="cut-item">
+                  <div className="cut-header">
+                    <span className="cut-number">Cut {index + 1}</span>
+                    {cuts.length > 1 && (
+                      <button 
+                        type="button" 
+                        onClick={() => removeCut(cut.id)}
+                        className="remove-cut-btn"
+                      >
+                        🗑️
+                      </button>
+                    )}
+                  </div>
+                  
+                  <div className="time-inputs">
+                    <div className="form-group">
+                      <label htmlFor={`start-time-${cut.id}`}>Start Time</label>
+                      <input
+                        id={`start-time-${cut.id}`}
+                        type="text"
+                        placeholder="1:30 or 00:01:30"
+                        value={cut.startTime}
+                        onChange={(e) => updateCut(cut.id, 'startTime', e.target.value)}
+                        className="time-input"
+                      />
+                      <small>Format: MM:SS or HH:MM:SS</small>
+                    </div>
+
+                    <div className="form-group">
+                      <label htmlFor={`end-time-${cut.id}`}>End Time</label>
+                      <input
+                        id={`end-time-${cut.id}`}
+                        type="text"
+                        placeholder="2:22 or 00:02:22"
+                        value={cut.endTime}
+                        onChange={(e) => updateCut(cut.id, 'endTime', e.target.value)}
+                        className="time-input"
+                      />
+                      <small>Format: MM:SS or HH:MM:SS</small>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {error && (
+              <div className="error-message">
+                <span className="error-icon">⚠️</span>
+                {error}
+              </div>
+            )}
+
+            {success && (
+              <div className="success-message">
+                <span className="success-icon">✅</span>
+                {success}
+              </div>
+            )}
+
+            <button 
+              type="submit" 
+              disabled={loading || !file || cuts.every(cut => !cut.startTime || !cut.endTime)}
+              className="submit-button"
+            >
+              {loading ? (
+                <>
+                  <span className="spinner"></span>
+                  Processing Video...
+                </>
+              ) : (
+                <>
+                  {cuts.length === 1 ? 'Cut Selection' : `Cut ${cuts.length} Selections`}
+                </>
+              )}
+            </button>
+          </form>
+
+          <div className="info-section">
+            <h3>How to use:</h3>
+            <ol>
+              <li>Upload a video file (.mp4, .mov, or .avi)</li>
+              <li>Enter start and end times for your first cut</li>
+              <li>Click "Add Another" to create additional cuts from the same video</li>
+              <li>Use the video preview to set precise timestamps</li>
+              <li>Click "Cut Video Clip(s)" and wait for processing</li>
+              <li>Your clipped video(s) will download automatically (as a zip file for multiple cuts)</li>
+            </ol>
+            
+            <div className="features">
+              <h4>Features:</h4>
+              <ul>
+                <li>✅ Lossless video cutting (no quality loss)</li>
+                <li>✅ Fast processing with ffmpeg</li>
+                <li>✅ Supports MP4, MOV, and AVI formats</li>
+                <li>✅ Files up to 500MB</li>
+                <li>✅ Multiple cuts from the same video</li>
+                <li>✅ Automatic zip download for multiple clips</li>
+                <li>✅ Automatic cleanup after download</li>
+              </ul>
+            </div>
+          </div>
+                </div>
+              </div>
+            )}
+
+            {activeService === 'captions' && (
+              <div className="service-content">
+                <div className="service-header">
+                  <h2>Social Media Caption Generator</h2>
+                  <p>Upload a video and get AI-generated social media captions for different platforms</p>
+                </div>
+                
+                <div className="form-container">
+                  <form onSubmit={handleCaptionSubmit} className="video-form">
+                    <div className="form-group">
+                      <label htmlFor="caption-file-input" className="file-label">
+                        <div 
+                          className="file-input-wrapper"
+                          onDragOver={handleDragOver}
+                          onDragEnter={handleDragEnter}
+                          onDragLeave={handleDragLeave}
+                          onDrop={handleDrop}
+                        >
+                          <input
+                            id="caption-file-input"
+                            type="file"
+                            accept="video/mp4,video/mov,video/avi,image/jpeg,image/jpg,image/png,image/gif,image/webp"
+                            onChange={handleFileChange}
+                            className="file-input"
+                          />
+                          <div className="file-input-display">
+                            {file || imageFile ? (
+                              <div className="file-selected">
+                                <div className="file-list">
+                                  {file && (
+                                    <div className="file-item">
+                                      <span className="file-icon">🎬</span>
+                                      <span className="file-name">{file.name}</span>
+                                      <span className="file-size">({(file.size / (1024 * 1024)).toFixed(1)} MB)</span>
+                                    </div>
+                                  )}
+                                  {imageFile && (
+                                    <div className="file-item">
+                                      <span className="file-icon">🖼️</span>
+                                      <span className="file-name">{imageFile.name}</span>
+                                      <span className="file-size">({(imageFile.size / (1024 * 1024)).toFixed(1)} MB)</span>
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="file-actions">
+                                  <button 
+                                    type="button" 
+                                    onClick={() => {
+                                      setFile(null);
+                                      setImageFile(null);
+                                      document.getElementById('caption-file-input').value = '';
+                                    }}
+                                    className="clear-files-btn"
+                                  >
+                                    Clear All
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="file-placeholder">
+                                <span className="upload-icon">📁</span>
+                                <span>Choose video or image files</span>
+                                <span className="file-hint">Supports .mp4, .mov, .avi, .jpg, .png, .gif, .webp</span>
+                                <span className="file-hint">Max: 10GB for videos, 50MB for images</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </label>
+                    </div>
+
+                    <div className="form-group">
+                      <label htmlFor="caption-language-select">Language</label>
+                      <select
+                        id="caption-language-select"
+                        value={language}
+                        onChange={(e) => setLanguage(e.target.value)}
+                        className="time-input"
+                      >
+                        <option value="en">English</option>
+                        <option value="es">Spanish</option>
+                        <option value="fr">French</option>
+                        <option value="de">German</option>
+                        <option value="it">Italian</option>
+                        <option value="pt">Portuguese</option>
+                        <option value="ru">Russian</option>
+                        <option value="ja">Japanese</option>
+                        <option value="ko">Korean</option>
+                        <option value="zh">Chinese</option>
+                        <option value="ar">Arabic</option>
+                        <option value="hi">Hindi</option>
+                        <option value="auto">Auto-detect</option>
+                      </select>
+                      <span className="input-hint">Select the language of the content</span>
+                    </div>
+
+                    {/* User Profile Section */}
+                    <div className="user-profile-section">
+                      <h4>🎯 Your Brand Profile (Help AI Know You Better)</h4>
+                      <p className="profile-description">
+                        Fill out your brand details to get personalized captions that match your unique voice and style.
+                      </p>
+                      
+                      <div className="profile-grid">
+                        <div className="form-group">
+                          <label htmlFor="brand-name">Brand/Personal Name</label>
+                          <input
+                            type="text"
+                            id="brand-name"
+                            value={userProfile.brandName}
+                            onChange={(e) => setUserProfile({...userProfile, brandName: e.target.value})}
+                            placeholder="e.g., TechStartup, John's Fitness, Creative Studio"
+                            className="time-input"
+                          />
+                        </div>
+
+                        <div className="form-group">
+                          <label htmlFor="brand-description">What You Do</label>
+                          <textarea
+                            id="brand-description"
+                            value={userProfile.brandDescription}
+                            onChange={(e) => setUserProfile({...userProfile, brandDescription: e.target.value})}
+                            placeholder="Brief description of your business, content, or personal brand"
+                            className="time-input"
+                            rows="2"
+                          />
+                        </div>
+
+                        <div className="form-group">
+                          <label htmlFor="brand-values">Brand Values & Mission</label>
+                          <textarea
+                            id="brand-values"
+                            value={userProfile.brandValues}
+                            onChange={(e) => setUserProfile({...userProfile, brandValues: e.target.value})}
+                            placeholder="What you stand for, your mission, core values"
+                            className="time-input"
+                            rows="2"
+                          />
+                        </div>
+
+                        <div className="form-group">
+                          <label htmlFor="brand-voice">Your Brand Voice</label>
+                          <textarea
+                            id="brand-voice"
+                            value={userProfile.brandVoice}
+                            onChange={(e) => setUserProfile({...userProfile, brandVoice: e.target.value})}
+                            placeholder="How you communicate: formal, casual, humorous, inspirational, etc."
+                            className="time-input"
+                            rows="2"
+                          />
+                        </div>
+
+                        <div className="form-group">
+                          <label htmlFor="content-goals">Content Goals</label>
+                          <textarea
+                            id="content-goals"
+                            value={userProfile.contentGoals}
+                            onChange={(e) => setUserProfile({...userProfile, contentGoals: e.target.value})}
+                            placeholder="What you want to achieve: educate, entertain, sell, build community, etc."
+                            className="time-input"
+                            rows="2"
+                          />
+                        </div>
+
+                        <div className="form-group">
+                          <label htmlFor="industry">Industry/Niche</label>
+                          <input
+                            type="text"
+                            id="industry"
+                            value={userProfile.industry}
+                            onChange={(e) => setUserProfile({...userProfile, industry: e.target.value})}
+                            placeholder="e.g., Technology, Fitness, Fashion, Food, Education"
+                            className="time-input"
+                          />
+                        </div>
+
+                        <div className="form-group full-width">
+                          <label htmlFor="must-include">Must Include (Keywords, Phrases, Hashtags)</label>
+                          <textarea
+                            id="must-include"
+                            value={userProfile.mustInclude}
+                            onChange={(e) => setUserProfile({...userProfile, mustInclude: e.target.value})}
+                            placeholder="Specific words, phrases, or hashtags that should always appear in your captions"
+                            className="time-input"
+                            rows="2"
+                          />
+                        </div>
+
+                        <div className="form-group full-width">
+                          <label htmlFor="do-not-use">Never Use (Avoid These)</label>
+                          <textarea
+                            id="do-not-use"
+                            value={userProfile.doNotUse}
+                            onChange={(e) => setUserProfile({...userProfile, doNotUse: e.target.value})}
+                            placeholder="Words, phrases, or styles you want to avoid"
+                            className="time-input"
+                            rows="2"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="caption-customization">
+                      <h4>Customize Your Captions</h4>
+                      
+                      <div className="customization-grid">
+                        <div className="form-group">
+                          <label htmlFor="caption-style-select">Caption Style</label>
+                          <select
+                            id="caption-style-select"
+                            value={captionStyle}
+                            onChange={(e) => setCaptionStyle(e.target.value)}
+                            className="time-input"
+                          >
+                            <option value="engaging">Engaging & Conversational</option>
+                            <option value="professional">Professional & Business</option>
+                            <option value="casual">Casual & Friendly</option>
+                            <option value="humorous">Humorous & Witty</option>
+                            <option value="inspirational">Inspirational & Motivational</option>
+                            <option value="educational">Educational & Informative</option>
+                            <option value="promotional">Promotional & Sales-focused</option>
+                            <option value="storytelling">Storytelling & Narrative</option>
+                            <option value="viral">Viral & Trending</option>
+                            <option value="controversial">Controversial & Debate-worthy</option>
+                            <option value="behind-scenes">Behind-the-Scenes & Authentic</option>
+                            <option value="trending">Trending & Meme-based</option>
+                            <option value="question-based">Question-based & Interactive</option>
+                            <option value="list-format">List Format & Tips</option>
+                          </select>
+                        </div>
+
+                        <div className="form-group">
+                          <label htmlFor="brand-tone-select">Brand Tone</label>
+                          <select
+                            id="brand-tone-select"
+                            value={brandTone}
+                            onChange={(e) => setBrandTone(e.target.value)}
+                            className="time-input"
+                          >
+                            <option value="professional">Professional</option>
+                            <option value="friendly">Friendly & Approachable</option>
+                            <option value="authoritative">Authoritative & Expert</option>
+                            <option value="playful">Playful & Fun</option>
+                            <option value="luxury">Luxury & Premium</option>
+                            <option value="minimalist">Minimalist & Clean</option>
+                            <option value="bold">Bold & Confident</option>
+                            <option value="warm">Warm & Personal</option>
+                          </select>
+                        </div>
+
+                        <div className="form-group">
+                          <label htmlFor="target-audience-select">Target Audience</label>
+                          <select
+                            id="target-audience-select"
+                            value={targetAudience}
+                            onChange={(e) => setTargetAudience(e.target.value)}
+                            className="time-input"
+                          >
+                            <option value="general">General Public</option>
+                            <option value="millennials">Millennials (25-40)</option>
+                            <option value="gen-z">Gen Z (18-25)</option>
+                            <option value="professionals">Business Professionals</option>
+                            <option value="entrepreneurs">Entrepreneurs & Founders</option>
+                            <option value="creators">Content Creators</option>
+                            <option value="students">Students & Young Adults</option>
+                            <option value="parents">Parents & Families</option>
+                            <option value="tech-savvy">Tech-Savvy Users</option>
+                            <option value="luxury">Luxury Consumers</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="form-group">
+                        <label>Select Platforms</label>
+                        <div className="platform-selection">
+                          <div className="platform-grid">
+                            {[
+                              { id: 'instagram', name: 'Instagram' },
+                              { id: 'tiktok', name: 'TikTok' },
+                              { id: 'twitter', name: 'Twitter/X' },
+                              { id: 'linkedin', name: 'LinkedIn' },
+                              { id: 'facebook', name: 'Facebook' },
+                              { id: 'youtube', name: 'YouTube' }
+                            ].map(platform => (
+                              <div
+                                key={platform.id}
+                                className={`platform-option ${selectedPlatforms.includes(platform.id) ? 'selected' : ''}`}
+                                onClick={() => togglePlatform(platform.id)}
+                              >
+                                <span className="platform-name">{platform.name}</span>
+                                <span className="platform-check">{selectedPlatforms.includes(platform.id) ? '✓' : ''}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="form-group">
+                        <label htmlFor="custom-prompt">Custom Instructions (Optional)</label>
+                        <textarea
+                          id="custom-prompt"
+                          value={customPrompt}
+                          onChange={(e) => setCustomPrompt(e.target.value)}
+                          placeholder="Add specific instructions, brand voice notes, key messages, or hashtag preferences..."
+                          className="custom-prompt-textarea"
+                          rows="3"
+                        />
+                        <span className="input-hint">Examples: "Include #motivation hashtags", "Focus on sustainability", "Use emojis sparingly", "Mention our new product launch"</span>
+                      </div>
+                    </div>
+
+                    {error && (
+                      <div className="error-message">
+                        <span className="error-icon">⚠️</span>
+                        {error}
+                      </div>
+                    )}
+
+                    {success && (
+                      <div className="success-message">
+                        <span className="success-icon">✅</span>
+                        {success}
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={loading || (!file && !imageFile)}
+                      className="submit-button"
+                    >
+                      {loading ? "Generating Captions..." : "Generate Social Captions"}
+                    </button>
+                  </form>
+                </div>
+
+                {/* Caption Results Display */}
+                {captions && (
+                  <div className="caption-results">
+                    <h3>Generated Social Media Captions</h3>
+                    <div className="caption-content">
+                      {captions.transcription && (
+                        <div className="transcription-section">
+                          <h4>Video Transcription:</h4>
+                          <p className="transcription-text">{captions.transcription}</p>
+                        </div>
+                      )}
+                      
+                      {captions.imageDescription && !captions.transcription && (
+                        <div className="transcription-section">
+                          <h4>Image Analysis:</h4>
+                          <p className="transcription-text">{captions.imageDescription}</p>
+                        </div>
+                      )}
+                      
+                      {captions.imageDescription && captions.transcription && (
+                        <div className="transcription-section">
+                          <h4>Image Analysis:</h4>
+                          <p className="transcription-text">{captions.imageDescription}</p>
+                        </div>
+                      )}
+                      
+                      <div className="captions-section">
+                        <h4>Platform-Specific Captions:</h4>
+                        <div className="captions-text">
+                          {captions.captions.split('\n').map((line, index) => {
+                            if (line.trim() === '') return <br key={index} />;
+                            if (line.startsWith('**') && line.endsWith('**')) {
+                              return <h5 key={index} className="platform-title">{line.replace(/\*\*/g, '')}</h5>;
+                            }
+                            return <p key={index} className="caption-line">{line}</p>;
+                          })}
+                        </div>
+                      </div>
+                      
+                      <div className="caption-actions">
+                        <button 
+                          onClick={() => {
+                            navigator.clipboard.writeText(captions.captions);
+                            setSuccess("Captions copied to clipboard!");
+                            setTimeout(() => setSuccess(""), 2000);
+                          }}
+                          className="copy-button"
+                        >
+                          📋 Copy All Captions
+                        </button>
+                        <button 
+                          onClick={() => {
+                            const blob = new Blob([captions.captions], { type: 'text/plain' });
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = `captions_${Date.now()}.txt`;
+                            document.body.appendChild(a);
+                            a.click();
+                            document.body.removeChild(a);
+                            URL.revokeObjectURL(url);
+                          }}
+                          className="download-button"
+                        >
+                          💾 Download as Text
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeService === 'resizer' && (
+              <div className="service-content">
+                <div className="service-header">
+                  <h2>Video Resizer</h2>
+                  <p>Resize videos for different platforms and aspect ratios</p>
+                </div>
+                
+                <div className="form-container">
+                  <form onSubmit={handleResizerSubmit} className="video-form">
+                    <div className="form-group">
+                      <label htmlFor="resizer-file-input" className="file-label">
+                        <div className="file-input-wrapper">
+                          <input
+                            id="resizer-file-input"
+                            type="file"
+                            accept="video/mp4,video/mov,video/avi"
+                            onChange={(e) => processResizerFile(e.target.files[0])}
+                            className="file-input"
+                          />
+                          <div className="file-input-display">
+                            {resizerFile ? (
+                              <div className="file-selected">
+                                <div className="file-list">
+                                  <div className="file-item">
+                                    <span className="file-icon">🎬</span>
+                                    <span className="file-name">{resizerFile.name}</span>
+                                    <span className="file-size">({(resizerFile.size / (1024 * 1024)).toFixed(1)} MB)</span>
+                                  </div>
+                                </div>
+                                <div className="file-actions">
+                                  <button 
+                                    type="button" 
+                                    onClick={() => {
+                                      setResizerFile(null);
+                                      document.getElementById('resizer-file-input').value = '';
+                                    }}
+                                    className="clear-files-btn"
+                                  >
+                                    Clear
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="file-placeholder">
+                                <span className="upload-icon">📁</span>
+                                <span>Choose a video file</span>
+                                <span className="file-hint">Supports .mp4, .mov, .avi</span>
+                                <span className="file-hint">Max: 10GB</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </label>
+                    </div>
+
+                    <div className="form-group">
+                      <label htmlFor="aspect-ratio-select">Target Aspect Ratio</label>
+                      <select
+                        id="aspect-ratio-select"
+                        value={aspectRatio}
+                        onChange={(e) => setAspectRatio(e.target.value)}
+                        className="time-input"
+                      >
+                        <option value="16:9">16:9 (YouTube, TV)</option>
+                        <option value="9:16">9:16 (TikTok, Instagram Stories)</option>
+                        <option value="1:1">1:1 (Instagram Posts)</option>
+                        <option value="4:3">4:3 (Traditional TV)</option>
+                        <option value="21:9">21:9 (Ultrawide)</option>
+                      </select>
+                      <span className="input-hint">Choose the target aspect ratio for your video</span>
+                    </div>
+
+                    <div className="form-group">
+                      <label htmlFor="crop-method-select">Crop Method</label>
+                      <select
+                        id="crop-method-select"
+                        value={cropMethod}
+                        onChange={(e) => setCropMethod(e.target.value)}
+                        className="time-input"
+                      >
+                        <option value="center">Center Crop</option>
+                        <option value="left">Left Side</option>
+                        <option value="right">Right Side</option>
+                        <option value="smart">Smart Center</option>
+                      </select>
+                      <span className="input-hint">Choose how to crop the video to fit the new aspect ratio</span>
+                    </div>
+
+                    {error && (
+                      <div className="error-message">
+                        <span className="error-icon">⚠️</span>
+                        {error}
+                      </div>
+                    )}
+
+                    {success && (
+                      <div className="success-message">
+                        <span className="success-icon">✅</span>
+                        {success}
+                      </div>
+                    )}
+
+                    <button 
+                      type="submit" 
+                      className="submit-button"
+                      disabled={loading || !resizerFile}
+                    >
+                      {loading ? "Resizing..." : "Resize Video"}
+                    </button>
+                  </form>
+                </div>
+              </div>
+            )}
+
+            {activeService === 'youtube' && (
+              <div className="service-content">
+                <div className="service-header">
+                  <h2>YouTube Downloader</h2>
+                  <p>Download YouTube videos in high quality MP4 format</p>
+                </div>
+                
+                <div className="form-container">
+                  <form onSubmit={handleYouTubeSubmit} className="video-form">
+                    <div className="form-group">
+                      <label htmlFor="youtube-url-input" className="file-label">
+                        <span className="upload-title">📺 YouTube URL</span>
+                        <div className="url-input-wrapper">
+                          <input
+                            id="youtube-url-input"
+                            type="url"
+                            value={youtubeUrl}
+                            onChange={(e) => setYoutubeUrl(e.target.value)}
+                            placeholder="https://www.youtube.com/watch?v=..."
+                            className="url-input"
+                          />
+                          <div className="url-hint">
+                            <span className="hint-icon">💡</span>
+                            <span>Paste any YouTube video URL to download</span>
+                          </div>
+                        </div>
+                      </label>
+                    </div>
+
+                    {error && (
+                      <div className="error-message">
+                        <span className="error-icon">⚠️</span>
+                        {error}
+                      </div>
+                    )}
+
+                    {success && (
+                      <div className="success-message">
+                        <span className="success-icon">✅</span>
+                        {success}
+                      </div>
+                    )}
+
+                    <button 
+                      type="submit" 
+                      disabled={loading || !youtubeUrl.trim()}
+                      className="submit-button"
+                    >
+                      {loading ? (
+                        <>
+                          <span className="spinner"></span>
+                          Downloading...
+                        </>
+                      ) : (
+                        '📥 Download Video'
+                      )}
+                    </button>
+                  </form>
+                </div>
+
+                {/* YouTube Download Results */}
+                {youtubeResult && (
+                  <div className="youtube-results">
+                    <h3>📺 Download Complete</h3>
+                    <div className="youtube-content">
+                      <div className="video-info">
+                        <div className="info-item">
+                          <span className="info-label">Title:</span>
+                          <span className="info-value">{youtubeResult.video.title}</span>
+                        </div>
+                        <div className="info-item">
+                          <span className="info-label">Channel:</span>
+                          <span className="info-value">{youtubeResult.video.uploader}</span>
+                        </div>
+                        <div className="info-item">
+                          <span className="info-label">Duration:</span>
+                          <span className="info-value">{youtubeResult.video.duration}</span>
+                        </div>
+                        <div className="info-item">
+                          <span className="info-label">File Size:</span>
+                          <span className="info-value">{youtubeResult.video.size}</span>
+                        </div>
+                        <div className="info-item">
+                          <span className="info-label">Quality:</span>
+                          <span className="info-value">{youtubeResult.video.quality}</span>
+                        </div>
+                        <div className="info-item">
+                          <span className="info-label">FPS:</span>
+                          <span className="info-value">{youtubeResult.video.fps}</span>
+                        </div>
+                        <div className="info-item">
+                          <span className="info-label">Format:</span>
+                          <span className="info-value">{youtubeResult.video.format?.toUpperCase()}</span>
+                        </div>
+                      </div>
+                      
+                      <div className="download-actions">
+                        <a 
+                          href={youtubeResult.video.downloadUrl}
+                          download
+                          className="download-btn"
+                        >
+                          📥 Download MP4
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeService === 'thumbnails' && (
+              <div className="service-content">
+                <div className="service-header">
+                  <h2>Thumbnail Generator</h2>
+                  <p>Generate high-quality thumbnails in multiple aspect ratios from your videos</p>
+                </div>
+                
+                <div className="form-container">
+                  <form onSubmit={handleThumbnailSubmit} className="video-form">
+                    <div className="form-group">
+                      <label htmlFor="thumbnail-file-input" className="file-label">
+                        <div 
+                          className="file-input-wrapper"
+                          onDragOver={handleDragOver}
+                          onDragEnter={handleDragEnter}
+                          onDragLeave={handleDragLeave}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            const files = e.dataTransfer.files;
+                            if (files.length > 0) {
+                              processThumbnailFile(files[0]);
+                            }
+                          }}
+                        >
+                          <input
+                            id="thumbnail-file-input"
+                            type="file"
+                            accept="video/mp4,video/mov,video/avi"
+                            onChange={(e) => processThumbnailFile(e.target.files[0])}
+                            className="file-input"
+                          />
+                          <div className="file-input-display">
+                            {thumbnailFile ? (
+                              <div className="file-selected">
+                                <div className="file-list">
+                                  <div className="file-item">
+                                    <span className="file-icon">🎬</span>
+                                    <span className="file-name">{thumbnailFile.name}</span>
+                                    <span className="file-size">({(thumbnailFile.size / (1024 * 1024)).toFixed(1)} MB)</span>
+                                  </div>
+                                </div>
+                                <div className="file-actions">
+                                  <button 
+                                    type="button" 
+                                    onClick={() => {
+                                      setThumbnailFile(null);
+                                      document.getElementById('thumbnail-file-input').value = '';
+                                    }}
+                                    className="clear-files-btn"
+                                  >
+                                    Clear
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="file-placeholder">
+                                <span className="upload-icon">📁</span>
+                                <span>Choose a video file</span>
+                                <span className="file-hint">Supports .mp4, .mov, .avi</span>
+                                <span className="file-hint">Max: 10GB</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </label>
+                    </div>
+
+                    {/* Video Scrubber for Custom Thumbnail Selection */}
+                    {thumbnailVideoUrl && (
+                      <div className="form-group">
+                        <div className="video-scrubber-container">
+                          <h4>Select Your Custom Frame</h4>
+                          <p className="scrubber-instructions">
+                            Drag the scrubber to find the perfect moment for your thumbnail
+                          </p>
+                          
+                          <div className="video-preview-container">
+                            <video
+                              ref={thumbnailVideoRef}
+                              src={thumbnailVideoUrl}
+                              className="preview-video"
+                              muted
+                              preload="metadata"
+                              onLoadedMetadata={() => {
+                                if (thumbnailVideoRef.current) {
+                                  setThumbnailVideoDuration(thumbnailVideoRef.current.duration);
+                                }
+                              }}
+                            />
+                            
+                            <div className="scrubber-container">
+                              <input
+                                type="range"
+                                min="0"
+                                max={thumbnailVideoDuration || 0}
+                                step="0.1"
+                                value={selectedTimestamp || 0}
+                                onChange={handleScrubberChange}
+                                className="video-scrubber"
+                              />
+                              <div className="time-display">
+                                <span>{formatTime(selectedTimestamp || 0)}</span>
+                                <span>{formatTime(thumbnailVideoDuration)}</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {error && (
+                      <div className="error-message">
+                        <span className="error-icon">⚠️</span>
+                        {error}
+                      </div>
+                    )}
+
+                    {success && (
+                      <div className="success-message">
+                        <span className="success-icon">✅</span>
+                        {success}
+                      </div>
+                    )}
+
+                    <button 
+                      type="submit" 
+                      disabled={loading || !thumbnailFile || !selectedTimestamp}
+                      className="submit-button"
+                    >
+                      {loading ? (
+                        <>
+                          <span className="spinner"></span>
+                          Generating Thumbnail...
+                        </>
+                      ) : (
+                        `Generate Thumbnail${selectedTimestamp ? ` (${formatTime(selectedTimestamp)})` : ''}`
+                      )}
+                    </button>
+                  </form>
+                </div>
+
+                {/* Thumbnail Results Display */}
+                {thumbnailResults && (
+                  <div className="thumbnail-results">
+                    <h3>🖼️ Generated Thumbnails</h3>
+                    <div className="thumbnail-content">
+                      <div className="video-info">
+                        <div className="info-item">
+                          <span className="info-label">Video:</span>
+                          <span className="info-value">{thumbnailResults.video.filename}</span>
+                        </div>
+                        <div className="info-item">
+                          <span className="info-label">Duration:</span>
+                          <span className="info-value">{thumbnailResults.video.duration}</span>
+                        </div>
+                      </div>
+                      
+                      <div className="thumbnail-download-section">
+                        <div className="download-info">
+                          <span className="download-text">Thumbnail generated successfully!</span>
+                          <span className="file-details">
+                            {thumbnailResults.thumbnail.dimensions} • {thumbnailResults.thumbnail.sizeFormatted}
+                          </span>
+                        </div>
+                        <a 
+                          href={thumbnailResults.thumbnail.downloadUrl}
+                          download
+                          className="small-download-btn"
+                          onClick={(e) => {
+                            console.log('Downloading:', thumbnailResults.thumbnail.downloadUrl);
+                          }}
+                        >
+                          📥 Download Thumbnail
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeService === 'transcript' && (
+              <div className="service-content">
+                <div className="service-header">
+                  <h2>Transcript Generation</h2>
+                  <p>Upload a video and get a clean text transcript using AI speech recognition</p>
+                </div>
+                
+                <div className="form-container">
+                  <form onSubmit={handleTranscriptSubmit} className="video-form">
+                    <div className="form-group">
+                      <label htmlFor="transcript-file-input" className="file-label">
+                        <div 
+                          className="file-input-wrapper"
+                          onDragOver={handleDragOver}
+                          onDragEnter={handleDragEnter}
+                          onDragLeave={handleDragLeave}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            const files = e.dataTransfer.files;
+                            if (files.length > 0) {
+                              processTranscriptFile(files[0]);
+                            }
+                          }}
+                        >
+                          <input
+                            id="transcript-file-input"
+                            type="file"
+                            accept="video/mp4,video/mov,video/avi"
+                            onChange={(e) => processTranscriptFile(e.target.files[0])}
+                            className="file-input"
+                          />
+                          <div className="file-input-display">
+                            {transcriptFile ? (
+                              <div className="file-selected">
+                                <div className="file-list">
+                                  <div className="file-item">
+                                    <span className="file-icon">🎬</span>
+                                    <span className="file-name">{transcriptFile.name}</span>
+                                    <span className="file-size">({(transcriptFile.size / (1024 * 1024)).toFixed(1)} MB)</span>
+                                  </div>
+                                </div>
+                                <div className="file-actions">
+                                  <button 
+                                    type="button" 
+                                    onClick={() => {
+                                      setTranscriptFile(null);
+                                      document.getElementById('transcript-file-input').value = '';
+                                    }}
+                                    className="clear-files-btn"
+                                  >
+                                    Clear
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="file-placeholder">
+                                <span className="upload-icon">📁</span>
+                                <span>Choose video file or drag & drop</span>
+                                <span className="file-hint">Supports .mp4, .mov, .avi • Max 10GB</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </label>
+                    </div>
+
+                    <div className="form-group">
+                      <label htmlFor="transcript-language-select">Language</label>
+                      <select
+                        id="transcript-language-select"
+                        value={transcriptLanguage}
+                        onChange={(e) => setTranscriptLanguage(e.target.value)}
+                        className="time-input"
+                      >
+                        <option value="en">English</option>
+                        <option value="es">Spanish</option>
+                        <option value="fr">French</option>
+                        <option value="de">German</option>
+                        <option value="it">Italian</option>
+                        <option value="pt">Portuguese</option>
+                        <option value="ru">Russian</option>
+                        <option value="ja">Japanese</option>
+                        <option value="ko">Korean</option>
+                        <option value="zh">Chinese</option>
+                        <option value="ar">Arabic</option>
+                        <option value="hi">Hindi</option>
+                        <option value="auto">Auto-detect</option>
+                      </select>
+                      <span className="input-hint">Select the language of the audio</span>
+                    </div>
+
+                    {error && (
+                      <div className="error-message">
+                        <span className="error-icon">⚠️</span>
+                        {error}
+                      </div>
+                    )}
+
+                    {success && (
+                      <div className="success-message">
+                        <span className="success-icon">✅</span>
+                        {success}
+                      </div>
+                    )}
+
+                    <button 
+                      type="submit" 
+                      disabled={loading || !transcriptFile}
+                      className="submit-button"
+                    >
+                      {loading ? (
+                        <>
+                          <span className="spinner"></span>
+                          Generating Transcript...
+                        </>
+                      ) : (
+                        'Generate Transcript'
+                      )}
+                    </button>
+                  </form>
+                </div>
+
+                {/* Transcript Results Display */}
+                {transcriptResults && (
+                  <div className="transcript-results">
+                    <h3>Generated Transcript</h3>
+                    <div className="transcript-content">
+                      <div className="transcript-info">
+                        <p><strong>Language:</strong> {transcriptResults.language}</p>
+                        <p><strong>Duration:</strong> {transcriptResults.duration}</p>
+                        <p><strong>Word Count:</strong> {transcriptResults.wordCount}</p>
+                      </div>
+                      
+                      <div className="transcript-text">
+                        <h4>Transcript:</h4>
+                        <div className="transcript-display">
+                          {transcriptResults.transcript}
+                        </div>
+                      </div>
+                      
+                      <div className="transcript-actions">
+                        <button 
+                          onClick={() => {
+                            navigator.clipboard.writeText(transcriptResults.transcript);
+                            setSuccess("Transcript copied to clipboard!");
+                            setTimeout(() => setSuccess(""), 2000);
+                          }}
+                          className="copy-button"
+                        >
+                          📋 Copy Transcript
+                        </button>
+                        <button 
+                          onClick={() => {
+                            const blob = new Blob([transcriptResults.transcript], { type: 'text/plain' });
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = `transcript_${Date.now()}.txt`;
+                            document.body.appendChild(a);
+                            a.click();
+                            document.body.removeChild(a);
+                            URL.revokeObjectURL(url);
+                          }}
+                          className="download-button"
+                        >
+                          💾 Download as Text
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="info-section">
+                  <h3>How it works:</h3>
+                  <ol>
+                    <li>Upload a video file (.mp4, .mov, or .avi)</li>
+                    <li>Our AI will automatically transcribe the audio</li>
+                    <li>Get a clean, readable text transcript</li>
+                    <li>Copy to clipboard or download as a text file</li>
+                  </ol>
+                  
+                  <div className="features">
+                    <h4>Features:</h4>
+                    <ul>
+                      <li>✅ High-accuracy speech recognition</li>
+                      <li>✅ Multiple language support</li>
+                      <li>✅ Clean, readable text format</li>
+                      <li>✅ No timestamps or formatting</li>
+                      <li>✅ Perfect for content analysis</li>
+                      <li>✅ Files up to 10GB</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeService === 'subtitles' && (
+              <div className="service-content">
+                <div className="service-header">
+                  <h2>SRT Subtitle Generation</h2>
+                  <p>Upload a video and get an SRT subtitle file automatically generated</p>
+                </div>
+                
+                <div className="form-container">
+                  <form onSubmit={handleSrtSubmit} className="video-form">
+                    <div className="form-group">
+                      <label htmlFor="srt-file-input" className="file-label">
+                        <div 
+                          className="file-input-wrapper"
+                          onDragOver={handleDragOver}
+                          onDragEnter={handleDragEnter}
+                          onDragLeave={handleDragLeave}
+                          onDrop={handleDrop}
+                        >
+                          <input
+                            id="srt-file-input"
+                            type="file"
+                            accept="video/mp4,video/mov,video/avi"
+                            onChange={handleFileChange}
+                            className="file-input"
+                          />
+                          <div className="file-input-display">
+                            {file ? (
+                              <div className="file-selected">
+                                <span className="file-name">{file.name}</span>
+                                <span className="file-size">({(file.size / (1024 * 1024)).toFixed(1)} MB)</span>
+                              </div>
+                            ) : (
+                              <div className="file-placeholder">
+                                <span className="upload-icon">📁</span>
+                                <span>Choose video file or drag & drop</span>
+                                <span className="file-hint">Supports .mp4, .mov, .avi • Max 10GB</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </label>
+                    </div>
+
+                    <div className="form-group">
+                      <label htmlFor="language-select">Language</label>
+                      <select
+                        id="language-select"
+                        value={language}
+                        onChange={(e) => setLanguage(e.target.value)}
+                        className="time-input"
+                      >
+                        <option value="en">English</option>
+                        <option value="es">Spanish</option>
+                        <option value="fr">French</option>
+                        <option value="de">German</option>
+                        <option value="it">Italian</option>
+                        <option value="pt">Portuguese</option>
+                        <option value="ru">Russian</option>
+                        <option value="ja">Japanese</option>
+                        <option value="ko">Korean</option>
+                        <option value="zh">Chinese</option>
+                        <option value="ar">Arabic</option>
+                        <option value="hi">Hindi</option>
+                        <option value="auto">Auto-detect</option>
+                      </select>
+                      <span className="input-hint">Select the language of the audio</span>
+                    </div>
+
+                    {error && (
+                      <div className="error-message">
+                        <span className="error-icon">⚠️</span>
+                        {error}
+                      </div>
+                    )}
+
+                    {success && (
+                      <div className="success-message">
+                        <span className="success-icon">✅</span>
+                        {success}
+                      </div>
+                    )}
+
+                    <button 
+                      type="submit" 
+                      disabled={loading || !file}
+                      className="submit-button"
+                    >
+                      {loading ? (
+                        <>
+                          <span className="spinner"></span>
+                          Generating SRT...
+                        </>
+                      ) : (
+                        'Generate SRT File'
+                      )}
+                    </button>
+                  </form>
+
+                  <div className="info-section">
+                    <h3>How it works:</h3>
+                    <ol>
+                      <li>Upload a video file (.mp4, .mov, or .avi)</li>
+                      <li>Our AI will automatically transcribe the audio</li>
+                      <li>Generate an SRT subtitle file with timestamps</li>
+                      <li>Download the SRT file for use in video editing software</li>
+                    </ol>
+                    
+                    <div className="features">
+                      <h4>Features:</h4>
+                      <ul>
+                        <li>✅ Automatic speech recognition</li>
+                        <li>✅ Accurate timestamp generation</li>
+                        <li>✅ Standard SRT format compatibility</li>
+                        <li>✅ Supports multiple languages</li>
+                        <li>✅ High accuracy transcription</li>
+                        <li>✅ Files up to 10GB</li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <style jsx>{`
+        .app-layout {
+          display: flex;
+          min-height: 100vh;
+          background: rgba(10, 10, 10, 0.95) !important;
+          background-color: rgba(10, 10, 10, 0.95) !important;
+        }
+
+        .sidebar {
+          position: fixed;
+          top: 64px;
+          left: 0;
+          width: 280px;
+          height: calc(100vh - 64px);
+          background: rgba(10, 10, 10, 0.95);
+          backdrop-filter: blur(20px);
+          border-right: 1px solid rgba(255, 255, 255, 0.05);
+          display: flex;
+          flex-direction: column;
+          box-shadow: 0 0 20px rgba(0, 0, 0, 0.3);
+          z-index: 99;
+        }
+
+
+        .sidebar-nav {
+          flex: 1;
+          padding: 1.5rem 0 1rem 0;
+        }
+
+        .sidebar-bottom {
+          padding: 1rem;
+          border-top: 1px solid rgba(255, 255, 255, 0.1);
+          display: flex;
+          justify-content: flex-start;
+          align-items: center;
+        }
+
+        .settings-button {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 40px;
+          height: 40px;
+          border: none;
+          background: rgba(26, 26, 26, 0.6);
+          backdrop-filter: blur(10px);
+          border-radius: 8px;
+          cursor: pointer;
+          transition: all 0.3s ease;
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          color: #a1a1aa;
+        }
+
+        .settings-button:hover {
+          background: rgba(59, 130, 246, 0.15);
+          color: #ffffff;
+          transform: translateY(-1px);
+          box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);
+          border-color: rgba(59, 130, 246, 0.3);
+        }
+
+        .settings-icon {
+          font-size: 1.25rem;
+        }
+
+        .nav-item {
+          width: calc(100% - 2rem);
+          margin: 0.25rem 1rem;
+          padding: 0.75rem 1rem;
+          border: none;
+          background: rgba(26, 26, 26, 0.6);
+          backdrop-filter: blur(10px);
+          border-radius: 8px;
+          text-align: left;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+          transition: all 0.3s ease;
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          color: #a1a1aa;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        .nav-item:hover {
+          background: rgba(59, 130, 246, 0.15);
+          color: #ffffff;
+          transform: translateY(-2px);
+          box-shadow: 0 8px 20px rgba(59, 130, 246, 0.2);
+          border-color: rgba(59, 130, 246, 0.3);
+        }
+
+        .nav-item.active {
+          background: rgba(59, 130, 246, 0.2);
+          color: #ffffff;
+          border-color: rgba(59, 130, 246, 0.4);
+          box-shadow: 0 8px 20px rgba(59, 130, 246, 0.3);
+        }
+
+        .nav-icon {
+          font-size: 1.25rem;
+          width: 20px;
+          text-align: center;
+          color: #3b82f6;
+        }
+
+        .nav-content {
+          display: flex;
+          flex-direction: column;
+          gap: 0.25rem;
+          text-align: left;
+          align-items: flex-start;
+        }
+
+        .nav-name {
+          font-weight: 600;
+          color: #ffffff;
+          font-size: 0.9rem;
+          text-align: left;
+        }
+
+        .nav-description {
+          font-size: 0.75rem;
+          color: #a1a1aa;
+          line-height: 1.3;
+          text-align: left;
+        }
+
+        .header {
+          position: fixed;
+          top: 0;
+          left: 0;
+          right: 0;
+          height: 64px;
+          background: rgba(10, 10, 10, 0.8);
+          backdrop-filter: blur(20px);
+          border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+          z-index: 1000;
+          box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.3);
+        }
+
+        .header-content {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          height: 100%;
+          padding: 0 2rem;
+        }
+
+        .header-left {
+          display: flex;
+          align-items: center;
+          padding-left: 1.5rem;
+        }
+
+        .header-title {
+          margin: 0;
+          font-size: 1.5rem;
+          font-weight: 700;
+          color: #1f2937;
+        }
+
+        .header-right {
+          display: flex;
+          align-items: center;
+          gap: 1rem;
+        }
+
+        .header-button {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.5rem;
+          padding: 0.75rem 1.5rem;
+          border-radius: 8px;
+          font-weight: 600;
+          text-decoration: none;
+          transition: all 0.2s ease;
+          border: none;
+          cursor: pointer;
+          font-size: 0.875rem;
+        }
+
+        .header-button.profile-button {
+          background: transparent;
+          color: #a1a1aa;
+        }
+
+        .header-button.profile-button:hover {
+          color: #ffffff;
+          background: rgba(255, 255, 255, 0.1);
+        }
+
+        .header-button.logout-button {
+          background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+          color: white;
+        }
+
+        .header-button.logout-button:hover {
+          transform: translateY(-1px);
+          box-shadow: 0 10px 25px rgba(59, 130, 246, 0.3);
+        }
+
+        .button-icon {
+          font-size: 1rem;
+        }
+
+        .settings-dropdown-container {
+          position: relative;
+        }
+
+        .settings-dropdown {
+          position: absolute;
+          bottom: 100%;
+          left: 50%;
+          transform: translateX(-50%);
+          width: 280px;
+          background: rgba(26, 26, 26, 0.95);
+          backdrop-filter: blur(20px);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          border-radius: 8px;
+          box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+          z-index: 1000;
+          margin-bottom: 0.5rem;
+        }
+
+        .settings-dropdown-header {
+          padding: 1rem;
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+        }
+
+        .profile-avatar {
+          width: 40px;
+          height: 40px;
+          background: rgba(59, 130, 246, 0.2);
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 1.25rem;
+          border: 1px solid rgba(59, 130, 246, 0.3);
+        }
+
+        .profile-info {
+          flex: 1;
+        }
+
+        .profile-name {
+          font-weight: 600;
+          color: #ffffff;
+          font-size: 0.875rem;
+        }
+
+        .profile-email {
+          color: #a1a1aa;
+          font-size: 0.75rem;
+          margin-top: 0.125rem;
+        }
+
+        .settings-dropdown-divider {
+          height: 1px;
+          background: rgba(255, 255, 255, 0.1);
+          margin: 0.5rem 0;
+        }
+
+        .settings-dropdown-menu {
+          padding: 0.5rem 0;
+        }
+
+        .settings-menu-item {
+          width: 100%;
+          padding: 0.75rem 1rem;
+          border: none;
+          background: none;
+          text-align: left;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+          color: #ffffff;
+          font-size: 0.875rem;
+          transition: background-color 0.2s ease;
+          text-decoration: none;
+        }
+
+        .settings-menu-item:hover {
+          background: rgba(255, 255, 255, 0.1);
+        }
+
+        .settings-menu-item.logout-item {
+          color: #ef4444;
+        }
+
+        .settings-menu-item.logout-item:hover {
+          background: rgba(239, 68, 68, 0.1);
+        }
+
+
+
+        .menu-icon {
+          font-size: 1rem;
+          width: 16px;
+          text-align: center;
+        }
+
+        .main-content {
+          flex: 1;
+          overflow-y: auto;
+          padding: 2rem 2rem 2rem 300px;
+          background: transparent;
+          min-height: 100vh;
+          margin-top: 64px;
+        }
+
+        .service-content {
+          padding: 2rem;
+          background: rgba(20, 20, 20, 0.95) !important;
+          backdrop-filter: blur(20px);
+          border-radius: 12px;
+          border: 1px solid rgba(20, 20, 20, 0.95) !important;
+          box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+          position: relative;
+        }
+
+
+        .service-header {
+          margin-bottom: 2rem;
+          text-align: center;
+        }
+
+        .service-header h2 {
+          margin: 0 0 0.5rem 0;
+          font-size: 2rem;
+          font-weight: 700;
+          color: #ffffff;
+        }
+
+        .service-header p {
+          margin: 0;
+          font-size: 1.1rem;
+          color: #a1a1aa;
+        }
+
+        .site-header {
+          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+          color: white;
+          padding: 1rem 0;
+          box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+          position: sticky;
+          top: 0;
+          z-index: 100;
+        }
+
+        .header-content {
+          max-width: 1200px;
+          margin: 0 auto;
+          padding: 0 2rem;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+        }
+
+        .logo h1 {
+          margin: 0;
+          font-size: 1.8rem;
+          font-weight: 700;
+        }
+
+        .tagline {
+          font-size: 0.9rem;
+          opacity: 0.9;
+          font-weight: 300;
+        }
+
+        .header-nav {
+          display: flex;
+          gap: 2rem;
+        }
+
+        .nav-link {
+          color: white;
+          text-decoration: none;
+          font-weight: 500;
+          transition: opacity 0.3s ease;
+        }
+
+        .nav-link:hover {
+          opacity: 0.8;
+        }
+
+        * {
+          background-color: rgba(20, 20, 20, 0.95) !important;
+        }
+
+        html {
+          background: rgba(20, 20, 20, 0.95) !important;
+          background-color: rgba(20, 20, 20, 0.95) !important;
+        }
+
+        body {
+          background: rgba(20, 20, 20, 0.95) !important;
+          background-color: rgba(20, 20, 20, 0.95) !important;
+          margin: 0;
+          padding: 0;
+          color: #ffffff;
+          min-height: 100vh;
+          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+          -webkit-font-smoothing: antialiased;
+          -moz-osx-font-smoothing: grayscale;
+        }
+
+        #__next {
+          background: rgba(20, 20, 20, 0.95) !important;
+          background-color: rgba(20, 20, 20, 0.95) !important;
+        }
+
+        .app-layout {
+          background: rgba(20, 20, 20, 0.95) !important;
+          background-color: rgba(20, 20, 20, 0.95) !important;
+        }
+
+        .site-header {
+          background: white;
+          border-bottom: 1px solid #e5e7eb;
+          padding: 0.75rem 0;
+          position: sticky;
+          top: 0;
+          z-index: 100;
+          box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+        }
+
+        .header-content {
+          max-width: 1200px;
+          margin: 0 auto;
+          padding: 0 2rem;
+          display: flex;
+          align-items: center;
+        }
+
+        .container {
+          max-width: 1200px;
+          margin: 0 auto;
+          padding: 3rem 2rem;
+          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+          background: #fafbfc;
+          min-height: 100vh;
+        }
+
+        .header {
+          text-align: center;
+          margin-bottom: 4rem;
+        }
+
+        .header h1 {
+          font-size: 2.5rem;
+          margin: 0 0 1rem 0;
+          color: #1a1a1a;
+          font-weight: 700;
+          letter-spacing: -0.02em;
+        }
+
+        .logo-container {
+          display: flex;
+          align-items: center;
+        }
+
+        .minimal-logo {
+          position: relative;
+          width: 40px;
+          height: 40px;
+        }
+
+        .logo-shape {
+          position: relative;
+          width: 40px;
+          height: 40px;
+          border-radius: 10px;
+          background: #1f2937;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          overflow: hidden;
+          box-shadow: 0 3px 8px rgba(31, 41, 55, 0.3);
+        }
+
+        .shape-1 {
+          position: absolute;
+          width: 12px;
+          height: 2px;
+          background: #f3f4f6;
+          border-radius: 1px;
+          top: 10px;
+          left: 10px;
+          animation: slide 2s ease-in-out infinite;
+        }
+
+        .shape-2 {
+          position: absolute;
+          width: 2px;
+          height: 12px;
+          background: #f3f4f6;
+          border-radius: 1px;
+          top: 10px;
+          right: 10px;
+          animation: slide 2s ease-in-out infinite 0.3s;
+        }
+
+        .shape-3 {
+          position: absolute;
+          width: 10px;
+          height: 2px;
+          background: #f3f4f6;
+          border-radius: 1px;
+          bottom: 10px;
+          left: 10px;
+          animation: slide 2s ease-in-out infinite 0.6s;
+        }
+
+        .shape-4 {
+          position: absolute;
+          width: 2px;
+          height: 10px;
+          background: #f3f4f6;
+          border-radius: 1px;
+          bottom: 10px;
+          right: 10px;
+          animation: slide 2s ease-in-out infinite 0.9s;
+        }
+
+        .header-description {
+          font-size: 1.1rem;
+          color: #6b7280;
+          margin: 0;
+          font-weight: 400;
+          max-width: 600px;
+          margin: 0 auto;
+        }
+
+        @keyframes slide {
+          0%, 100% { opacity: 1; transform: scale(1); }
+          50% { opacity: 0.6; transform: scale(0.8); }
+        }
+
+        .form-container {
+          background: rgba(26, 26, 26, 0.6);
+          backdrop-filter: blur(15px);
+          border-radius: 12px;
+          box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          padding: 3rem;
+        }
+
+        .video-form {
+          display: flex;
+          flex-direction: column;
+          gap: 2rem;
+        }
+
+        .form-group {
+          display: flex;
+          flex-direction: column;
+          gap: 0.75rem;
+        }
+
+        .form-group label {
+          font-weight: 600;
+          color: #ffffff;
+          font-size: 0.875rem;
+          letter-spacing: 0.025em;
+        }
+
+        .file-label {
+          cursor: pointer;
+        }
+
+        .file-input-wrapper {
+          position: relative;
+        }
+
+        .file-input {
+          position: absolute;
+          opacity: 0;
+          width: 100%;
+          height: 100%;
+          cursor: pointer;
+        }
+
+        .file-input-display {
+          border: 2px dashed rgba(255, 255, 255, 0.2);
+          border-radius: 12px;
+          padding: 3rem 2rem;
+          text-align: center;
+          transition: all 0.2s ease;
+          background: rgba(26, 26, 26, 0.6);
+          backdrop-filter: blur(10px);
+        }
+
+        .file-input-display:hover {
+          border-color: #3b82f6;
+          background: rgba(59, 130, 246, 0.1);
+        }
+
+        .file-input-wrapper.drag-over .file-input-display {
+          border-color: #3b82f6;
+          background: rgba(59, 130, 246, 0.15);
+          transform: scale(1.02);
+        }
+
+        .file-placeholder {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 0.75rem;
+          color: #a1a1aa;
+        }
+
+        .upload-icon {
+          font-size: 2.5rem;
+          opacity: 0.7;
+        }
+
+        .file-hint {
+          font-size: 0.875rem;
+          color: #9ca3af;
+          font-weight: 400;
+        }
+
+        .file-selected {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 1rem;
+          color: #1f2937;
+          padding: 1rem;
+          background: #f3f4f6;
+          border-radius: 8px;
+          border: 1px solid #e5e7eb;
+        }
+
+
+        .file-icon {
+          font-size: 1.5rem;
+        }
+
+        .file-name {
+          font-weight: 600;
+          color: #ffffff;
+        }
+
+        .file-size {
+          color: #a1a1aa;
+          font-size: 0.9rem;
+        }
+
+        .cuts-section {
+          margin: 2rem 0;
+        }
+
+        .cuts-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 2rem;
+        }
+
+        .cuts-header h3 {
+          margin: 0;
+          color: #1f2937;
+          font-size: 1.25rem;
+          font-weight: 600;
+        }
+
+        .add-cut-btn {
+          padding: 0.75rem 1.5rem;
+          background: white;
+          color: #1f2937;
+          border: 1px solid #d1d5db;
+          border-radius: 8px;
+          font-weight: 500;
+          font-size: 0.875rem;
+          cursor: pointer;
+          transition: all 0.2s ease;
+          box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+        }
+
+        .add-cut-btn:hover {
+          background: #f9fafb;
+          border-color: #9ca3af;
+          transform: translateY(-1px);
+          box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .cut-item {
+          background: #f9fafb;
+          border: 1px solid #e5e7eb;
+          border-radius: 12px;
+          padding: 1.5rem;
+          margin-bottom: 1.5rem;
+        }
+
+        .cut-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 1.5rem;
+        }
+
+        .cut-number {
+          font-weight: 600;
+          color: #374151;
+          font-size: 0.875rem;
+        }
+
+        .remove-cut-btn {
+          background: transparent;
+          color: #6b7280;
+          border: 1px solid #d1d5db;
+          border-radius: 6px;
+          padding: 0.5rem 0.75rem;
+          cursor: pointer;
+          font-size: 0.875rem;
+          transition: all 0.2s ease;
+        }
+
+        .remove-cut-btn:hover {
+          background: #f9fafb;
+          border-color: #9ca3af;
+          color: #374151;
+          transform: translateY(-1px);
+        }
+
+        /* Caption Results Styles */
+        .caption-results {
+          margin-top: 2rem;
+          padding: 1.5rem;
+          background: #ffffff;
+          border-radius: 12px;
+          border: 1px solid #e5e7eb;
+          box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        .caption-results h3 {
+          margin: 0 0 1.5rem 0;
+          color: #111827;
+          font-size: 1.25rem;
+          font-weight: 600;
+        }
+
+        .caption-content {
+          display: flex;
+          flex-direction: column;
+          gap: 1.5rem;
+        }
+
+        .transcription-section,
+        .captions-section {
+          padding: 1rem;
+          background: #f9fafb;
+          border-radius: 8px;
+          border: 1px solid #e5e7eb;
+        }
+
+        .transcription-section h4,
+        .captions-section h4 {
+          margin: 0 0 0.75rem 0;
+          color: #374151;
+          font-size: 1rem;
+          font-weight: 600;
+        }
+
+        .transcription-text {
+          margin: 0;
+          color: #6b7280;
+          line-height: 1.6;
+          font-style: italic;
+        }
+
+        .captions-text {
+          line-height: 1.6;
+        }
+
+        .platform-title {
+          margin: 1rem 0 0.5rem 0;
+          color: #111827;
+          font-size: 1rem;
+          font-weight: 600;
+          border-bottom: 2px solid #3b82f6;
+          padding-bottom: 0.25rem;
+        }
+
+        .caption-line {
+          margin: 0.5rem 0;
+          color: #374151;
+        }
+
+        .caption-actions {
+          display: flex;
+          gap: 1rem;
+          margin-top: 1rem;
+        }
+
+        .copy-button,
+        .download-button {
+          padding: 0.75rem 1.5rem;
+          border: 1px solid #d1d5db;
+          border-radius: 8px;
+          background: #ffffff;
+          color: #374151;
+          font-size: 0.875rem;
+          font-weight: 500;
+          cursor: pointer;
+          transition: all 0.2s ease;
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+        }
+
+        .copy-button:hover,
+        .download-button:hover {
+          background: #f3f4f6;
+          border-color: #9ca3af;
+        }
+
+        .copy-button:active,
+        .download-button:active {
+          transform: translateY(1px);
+        }
+
+        /* File List Styles */
+        .file-list {
+          display: flex;
+          flex-direction: column;
+          gap: 0.5rem;
+          margin-bottom: 1rem;
+        }
+
+        .file-item {
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          padding: 0.5rem;
+          background: #f9fafb;
+          border-radius: 6px;
+          border: 1px solid #e5e7eb;
+        }
+
+        .file-icon {
+          font-size: 1rem;
+        }
+
+        .file-name {
+          flex: 1;
+          font-weight: 500;
+          color: #ffffff;
+        }
+
+        .file-size {
+          color: #a1a1aa;
+          font-size: 0.875rem;
+        }
+
+        .file-actions {
+          display: flex;
+          justify-content: center;
+        }
+
+        .clear-files-btn {
+          padding: 0.5rem 1rem;
+          background: #ef4444;
+          color: white;
+          border: none;
+          border-radius: 6px;
+          font-size: 0.875rem;
+          font-weight: 500;
+          cursor: pointer;
+          transition: all 0.2s ease;
+        }
+
+        .clear-files-btn:hover {
+          background: #dc2626;
+        }
+
+        /* User Profile Styles */
+        .user-profile-section {
+          margin-top: 2rem;
+          padding: 1.5rem;
+          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+          border-radius: 12px;
+          color: white;
+        }
+
+        .user-profile-section h4 {
+          margin: 0 0 0.5rem 0;
+          color: white;
+          font-size: 1.125rem;
+          font-weight: 600;
+        }
+
+        .profile-description {
+          margin: 0 0 1.5rem 0;
+          color: rgba(255, 255, 255, 0.9);
+          font-size: 0.875rem;
+          line-height: 1.5;
+        }
+
+        .profile-grid {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 1rem;
+        }
+
+        .profile-grid .form-group.full-width {
+          grid-column: 1 / -1;
+        }
+
+        .user-profile-section .form-group label {
+          color: white;
+          font-weight: 500;
+          margin-bottom: 0.5rem;
+        }
+
+        .user-profile-section .time-input {
+          background: rgba(255, 255, 255, 0.1);
+          border: 1px solid rgba(255, 255, 255, 0.2);
+          color: white;
+          backdrop-filter: blur(10px);
+        }
+
+        .user-profile-section .time-input::placeholder {
+          color: rgba(255, 255, 255, 0.6);
+        }
+
+        .user-profile-section .time-input:focus {
+          background: rgba(255, 255, 255, 0.15);
+          border-color: rgba(255, 255, 255, 0.4);
+          outline: none;
+        }
+
+        @media (max-width: 768px) {
+          .profile-grid {
+            grid-template-columns: 1fr;
+          }
+        }
+
+        /* Caption Customization Styles */
+        .caption-customization {
+          margin-top: 2rem;
+          padding: 1.5rem;
+          background: #f8fafc;
+          border-radius: 12px;
+          border: 1px solid #e2e8f0;
+        }
+
+        .caption-customization h4 {
+          margin: 0 0 1.5rem 0;
+          color: #1e293b;
+          font-size: 1.125rem;
+          font-weight: 600;
+        }
+
+        .customization-grid {
+          display: grid;
+          grid-template-columns: 1fr 1fr 1fr;
+          gap: 1rem;
+          margin-bottom: 1.5rem;
+        }
+
+        .custom-prompt-textarea {
+          width: 100%;
+          padding: 0.75rem;
+          border: 1px solid #d1d5db;
+          border-radius: 8px;
+          font-size: 0.875rem;
+          font-family: inherit;
+          resize: vertical;
+          min-height: 80px;
+          transition: border-color 0.2s ease;
+        }
+
+        .custom-prompt-textarea:focus {
+          outline: none;
+          border-color: #3b82f6;
+          box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .custom-prompt-textarea::placeholder {
+          color: #9ca3af;
+        }
+
+        /* Platform Selection Styles */
+        .platform-selection {
+          margin-bottom: 1rem;
+        }
+
+        .platform-grid {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 0.75rem;
+        }
+
+        .platform-option {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 0.75rem;
+          border: 2px solid #e5e7eb;
+          border-radius: 8px;
+          cursor: pointer;
+          transition: all 0.2s ease;
+          background: #ffffff;
+        }
+
+        .platform-option:hover {
+          border-color: #3b82f6;
+          background: #f8fafc;
+        }
+
+        .platform-option.selected {
+          border-color: #3b82f6;
+          background: #eff6ff;
+        }
+
+        .platform-name {
+          font-size: 0.875rem;
+          font-weight: 500;
+          color: #374151;
+        }
+
+        .platform-check {
+          font-size: 1rem;
+          color: #3b82f6;
+          font-weight: bold;
+        }
+
+        @media (max-width: 768px) {
+          .customization-grid {
+            grid-template-columns: 1fr;
+            gap: 1rem;
+          }
+          
+          .platform-grid {
+            grid-template-columns: repeat(2, 1fr);
+          }
+        }
+
+        /* Scene Analyzer Styles */
+        .scene-results {
+          margin-top: 2rem;
+          padding: 1.5rem;
+          background: #ffffff;
+          border-radius: 12px;
+          border: 1px solid #e5e7eb;
+          box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        .scene-results h3 {
+          margin: 0 0 1.5rem 0;
+          color: #111827;
+          font-size: 1.25rem;
+          font-weight: 600;
+        }
+
+        .scene-content {
+          display: flex;
+          flex-direction: column;
+          gap: 2rem;
+        }
+
+        .scene-summary {
+          padding: 1rem;
+          background: #f0f9ff;
+          border-radius: 8px;
+          border: 1px solid #bae6fd;
+        }
+
+        .scene-summary h4 {
+          margin: 0 0 0.75rem 0;
+          color: #0369a1;
+          font-size: 1rem;
+          font-weight: 600;
+        }
+
+        .scene-summary p {
+          margin: 0.5rem 0;
+          color: #0c4a6e;
+          font-size: 0.875rem;
+        }
+
+        .scenes-section,
+        .top-scenes-section {
+          padding: 1rem;
+          background: #f9fafb;
+          border-radius: 8px;
+          border: 1px solid #e5e7eb;
+        }
+
+        .scenes-section h4,
+        .top-scenes-section h4 {
+          margin: 0 0 1rem 0;
+          color: #374151;
+          font-size: 1rem;
+          font-weight: 600;
+        }
+
+        .scenes-list,
+        .top-scenes-list {
+          display: flex;
+          flex-direction: column;
+          gap: 1rem;
+        }
+
+        .scene-item,
+        .top-scene-item {
+          padding: 1rem;
+          background: #ffffff;
+          border-radius: 8px;
+          border: 1px solid #e5e7eb;
+          box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+        }
+
+        .scene-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 0.75rem;
+        }
+
+        .scene-number {
+          font-weight: 600;
+          color: #374151;
+          font-size: 0.875rem;
+        }
+
+        .scene-duration {
+          color: #6b7280;
+          font-size: 0.875rem;
+          font-weight: 500;
+        }
+
+        .social-score {
+          background: #10b981;
+          color: white;
+          padding: 0.25rem 0.5rem;
+          border-radius: 4px;
+          font-size: 0.75rem;
+          font-weight: 600;
+        }
+
+        .scene-details {
+          display: flex;
+          flex-direction: column;
+          gap: 0.5rem;
+        }
+
+        .scene-details p {
+          margin: 0;
+          color: #6b7280;
+          font-size: 0.875rem;
+          line-height: 1.4;
+        }
+
+        .scene-reason {
+          margin: 0.75rem 0;
+          padding: 0.75rem;
+          background: #f0fdf4;
+          border-radius: 6px;
+          border: 1px solid #bbf7d0;
+          color: #166534;
+          font-size: 0.875rem;
+          line-height: 1.4;
+        }
+
+        .scene-actions {
+          margin-top: 1rem;
+        }
+
+        .download-scene-btn {
+          padding: 0.5rem 1rem;
+          background: #3b82f6;
+          color: white;
+          border: none;
+          border-radius: 6px;
+          font-size: 0.875rem;
+          font-weight: 500;
+          cursor: pointer;
+          transition: all 0.2s ease;
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+        }
+
+        .download-scene-btn:hover {
+          background: #2563eb;
+          transform: translateY(-1px);
+        }
+
+        .scene-analysis {
+          margin: 1rem 0;
+          padding: 1rem;
+          background: #f8fafc;
+          border-radius: 8px;
+          border: 1px solid #e2e8f0;
+        }
+
+        .analysis-section {
+          margin-bottom: 1rem;
+        }
+
+        .analysis-section:last-child {
+          margin-bottom: 0;
+        }
+
+        .analysis-section h5 {
+          margin: 0 0 0.5rem 0;
+          color: #1e293b;
+          font-size: 0.875rem;
+          font-weight: 600;
+        }
+
+        .analysis-section p {
+          margin: 0 0 0.5rem 0;
+          color: #475569;
+          font-size: 0.875rem;
+          line-height: 1.4;
+        }
+
+        .analysis-section ul {
+          margin: 0;
+          padding-left: 1.25rem;
+          color: #475569;
+          font-size: 0.875rem;
+        }
+
+        .analysis-section li {
+          margin-bottom: 0.25rem;
+          line-height: 1.4;
+        }
+
+        .platform-tags {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 0.5rem;
+        }
+
+        .platform-tag {
+          background: #3b82f6;
+          color: white;
+          padding: 0.25rem 0.5rem;
+          border-radius: 4px;
+          font-size: 0.75rem;
+          font-weight: 500;
+        }
+
+        /* Transcript Results Styles */
+        .transcript-results {
+          margin-top: 2rem;
+          padding: 1.5rem;
+          background: #ffffff;
+          border-radius: 12px;
+          border: 1px solid #e5e7eb;
+          box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        .transcript-results h3 {
+          margin: 0 0 1.5rem 0;
+          color: #111827;
+          font-size: 1.25rem;
+          font-weight: 600;
+        }
+
+        .transcript-content {
+          display: flex;
+          flex-direction: column;
+          gap: 1.5rem;
+        }
+
+        .transcript-info {
+          padding: 1rem;
+          background: #f0f9ff;
+          border-radius: 8px;
+          border: 1px solid #bae6fd;
+        }
+
+        .transcript-info p {
+          margin: 0.5rem 0;
+          color: #0c4a6e;
+          font-size: 0.875rem;
+        }
+
+        .transcript-text {
+          padding: 1rem;
+          background: #f9fafb;
+          border-radius: 8px;
+          border: 1px solid #e5e7eb;
+        }
+
+        .transcript-text h4 {
+          margin: 0 0 1rem 0;
+          color: #374151;
+          font-size: 1rem;
+          font-weight: 600;
+        }
+
+        .transcript-display {
+          background: #ffffff;
+          border: 1px solid #d1d5db;
+          border-radius: 8px;
+          padding: 1.5rem;
+          font-size: 0.875rem;
+          line-height: 1.6;
+          color: #374151;
+          max-height: 400px;
+          overflow-y: auto;
+          white-space: pre-wrap;
+          word-wrap: break-word;
+        }
+
+        .transcript-actions {
+          display: flex;
+          gap: 1rem;
+          margin-top: 1rem;
+        }
+
+
+
+        .time-inputs {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 1rem;
+        }
+
+        .time-input {
+          padding: 0.875rem 1rem;
+          border: 1px solid rgba(255, 255, 255, 0.2);
+          border-radius: 8px;
+          font-size: 0.875rem;
+          transition: all 0.3s ease;
+          background: rgba(26, 26, 26, 0.5);
+          color: #ffffff;
+          backdrop-filter: blur(10px);
+        }
+
+        .time-input:focus {
+          outline: none;
+          border-color: #3b82f6;
+          box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+          background: rgba(26, 26, 26, 0.8);
+        }
+
+        .time-input::placeholder {
+          color: #a1a1aa;
+        }
+
+        .form-group small {
+          color: #a1a1aa;
+          font-size: 0.75rem;
+          font-weight: 400;
+        }
+
+        .error-message {
+          background: rgba(239, 68, 68, 0.1);
+          border: 1px solid rgba(239, 68, 68, 0.3);
+          color: #fca5a5;
+          padding: 1rem;
+          border-radius: 12px;
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          backdrop-filter: blur(10px);
+        }
+
+        .success-message {
+          background: rgba(34, 197, 94, 0.1);
+          border: 1px solid rgba(34, 197, 94, 0.3);
+          color: #86efac;
+          padding: 1rem;
+          border-radius: 12px;
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          backdrop-filter: blur(10px);
+        }
+
+        .submit-button {
+          background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+          color: white;
+          border: none;
+          padding: 1rem 2rem;
+          border-radius: 12px;
+          font-size: 0.875rem;
+          font-weight: 600;
+          cursor: pointer;
+          transition: all 0.3s ease;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.75rem;
+          box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3);
+          position: relative;
+          overflow: hidden;
+        }
+
+        .submit-button:hover:not(:disabled) {
+          transform: translateY(-2px);
+          box-shadow: 0 8px 25px rgba(59, 130, 246, 0.4);
+        }
+
+        .submit-button:active:not(:disabled) {
+          transform: translateY(0);
+        }
+
+        .submit-button:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
+          transform: none;
+        }
+
+        .spinner {
+          width: 20px;
+          height: 20px;
+          border: 2px solid transparent;
+          border-top: 2px solid white;
+          border-radius: 50%;
+          animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+          0% { transform: rotate(0deg); }
+          100% { transform: rotate(360deg); }
+        }
+
+        .info-section {
+          margin-top: 3rem;
+          padding-top: 3rem;
+          border-top: 1px solid #e5e7eb;
+        }
+
+        .info-section h3 {
+          color: #1f2937;
+          margin-bottom: 1.5rem;
+          font-size: 1.5rem;
+          font-weight: 600;
+        }
+
+        .info-section ol {
+          color: #6b7280;
+          line-height: 1.6;
+        }
+
+        .info-section li {
+          margin-bottom: 0.75rem;
+          font-size: 0.875rem;
+        }
+
+        .features {
+          margin-top: 2rem;
+        }
+
+        .features h4 {
+          color: #374151;
+          margin-bottom: 1rem;
+          font-size: 1.125rem;
+          font-weight: 600;
+        }
+
+        .features ul {
+          color: #6b7280;
+          line-height: 1.6;
+        }
+
+        .features li {
+          margin-bottom: 0.75rem;
+          font-size: 0.875rem;
+        }
+
+
+        .timeline-controls {
+          padding: 1.5rem;
+          background: #f9fafb;
+        }
+
+        .timeline-wrapper {
+          position: relative;
+          margin-bottom: 1rem;
+        }
+
+        .timeline {
+          position: relative;
+          height: 6px;
+          background: #e5e7eb;
+          border-radius: 3px;
+          cursor: pointer;
+          transition: all 0.2s ease;
+        }
+
+        .timeline:hover {
+          height: 8px;
+          background: #d1d5db;
+        }
+
+        .timeline-tooltip {
+          position: absolute;
+          top: -35px;
+          transform: translateX(-50%);
+          background: #1f2937;
+          color: white;
+          padding: 4px 8px;
+          border-radius: 4px;
+          font-size: 0.75rem;
+          font-weight: 500;
+          white-space: nowrap;
+          pointer-events: none;
+          z-index: 10;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+        }
+
+        .timeline-tooltip::after {
+          content: '';
+          position: absolute;
+          top: 100%;
+          left: 50%;
+          transform: translateX(-50%);
+          border: 4px solid transparent;
+          border-top-color: #1f2937;
+        }
+
+        .timeline-progress {
+          height: 100%;
+          background: linear-gradient(90deg, #1f2937 0%, #111827 100%);
+          border-radius: 3px;
+          transition: width 0.1s ease;
+        }
+
+        .timeline-marker {
+          position: absolute;
+          top: -6px;
+          width: 8px;
+          height: 18px;
+          border-radius: 4px;
+          cursor: pointer;
+          box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+          transition: all 0.2s ease;
+        }
+
+        .timeline-marker:hover {
+          transform: scale(1.2);
+        }
+
+        .start-marker {
+          background: #10b981;
+          border: 2px solid #ffffff;
+        }
+
+        .end-marker {
+          background: #ef4444;
+          border: 2px solid #ffffff;
+        }
+
+        .timeline-labels {
+          display: flex;
+          justify-content: space-between;
+          font-size: 0.8rem;
+          color: #666;
+        }
+
+        .start-label {
+          color: #28a745;
+          font-weight: 600;
+        }
+
+        .end-label {
+          color: #dc3545;
+          font-weight: 600;
+        }
+
+        .quick-set-buttons {
+          display: flex;
+          gap: 1rem;
+          margin-top: 1rem;
+        }
+
+        .timeline-btn {
+          flex: 1;
+          padding: 0.75rem 1rem;
+          background: #ffffff;
+          border: 1px solid #d1d5db;
+          border-radius: 8px;
+          color: #374151;
+          font-weight: 500;
+          font-size: 0.875rem;
+          cursor: pointer;
+          transition: all 0.2s ease;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.5rem;
+        }
+
+        .timeline-btn:hover {
+          background: #f9fafb;
+          border-color: #9ca3af;
+          transform: translateY(-1px);
+        }
+
+        .start-btn:hover {
+          background: #ecfdf5;
+          border-color: #10b981;
+          color: #065f46;
+        }
+
+        .end-btn:hover {
+          background: #fef2f2;
+          border-color: #ef4444;
+          color: #991b1b;
+        }
+
+
+        @media (max-width: 768px) {
+          .container {
+            padding: 1rem;
+          }
+
+          .header-content {
+            padding: 0 1rem;
+          }
+
+          .minimal-logo {
+            width: 32px;
+            height: 32px;
+          }
+
+          .logo-shape {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+          }
+
+          .shape-1 {
+            width: 10px;
+            height: 1.5px;
+            top: 8px;
+            left: 8px;
+          }
+
+          .shape-2 {
+            width: 1.5px;
+            height: 10px;
+            top: 8px;
+            right: 8px;
+          }
+
+          .shape-3 {
+            width: 8px;
+            height: 1.5px;
+            bottom: 8px;
+            left: 8px;
+          }
+
+          .shape-4 {
+            width: 1.5px;
+            height: 8px;
+            bottom: 8px;
+            right: 8px;
+          }
+
+          .header h1 {
+            font-size: 2rem;
+          }
+
+          .header-description {
+            font-size: 1rem;
+          }
+
+          .time-inputs {
+            grid-template-columns: 1fr;
+          }
+
+          .form-container {
+            padding: 1.5rem;
+          }
+
+          .video-preview-section {
+            padding: 1rem;
+          }
+
+          .timeline-actions {
+            flex-direction: column;
+          }
+
+          .timeline-labels {
+            flex-direction: column;
+            gap: 0.25rem;
+          }
+        }
+
+        /* YouTube Downloader Styles */
+        .url-input-wrapper {
+          margin-top: 0.5rem;
+        }
+
+        .url-input {
+          width: 100%;
+          padding: 1rem;
+          border: 2px solid #e5e7eb;
+          border-radius: 8px;
+          font-size: 0.875rem;
+          transition: all 0.2s ease;
+          background: #ffffff;
+        }
+
+        .url-input:focus {
+          outline: none;
+          border-color: #3b82f6;
+          box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .url-input::placeholder {
+          color: #9ca3af;
+        }
+
+        .url-hint {
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          margin-top: 0.5rem;
+          padding: 0.75rem;
+          background: #f0f9ff;
+          border: 1px solid #bae6fd;
+          border-radius: 6px;
+          font-size: 0.875rem;
+          color: #0369a1;
+        }
+
+        .hint-icon {
+          font-size: 1rem;
+        }
+
+        .upload-title {
+          display: block;
+          font-size: 1rem;
+          font-weight: 600;
+          color: #111827;
+          margin-bottom: 0.75rem;
+        }
+
+        /* YouTube Results Styles */
+        .youtube-results {
+          margin-top: 2rem;
+          padding: 1.5rem;
+          background: #ffffff;
+          border: 1px solid #e5e7eb;
+          border-radius: 12px;
+          box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        .youtube-results h3 {
+          margin: 0 0 1.5rem 0;
+          color: #111827;
+          font-size: 1.25rem;
+          font-weight: 600;
+        }
+
+        .youtube-content {
+          display: flex;
+          flex-direction: column;
+          gap: 1.5rem;
+        }
+
+        .video-info {
+          display: flex;
+          flex-direction: column;
+          gap: 0.75rem;
+        }
+
+        .info-item {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: 0.5rem 0;
+          border-bottom: 1px solid #f3f4f6;
+        }
+
+        .info-item:last-child {
+          border-bottom: none;
+        }
+
+        .info-label {
+          font-weight: 600;
+          color: #374151;
+          font-size: 0.875rem;
+        }
+
+        .info-value {
+          color: #111827;
+          font-weight: 500;
+          font-size: 0.875rem;
+          text-align: right;
+          max-width: 60%;
+          word-break: break-word;
+        }
+
+        .download-actions {
+          display: flex;
+          justify-content: center;
+        }
+
+        .download-btn {
+          padding: 1rem 2rem;
+          background: #1f2937;
+          color: white;
+          text-decoration: none;
+          border-radius: 8px;
+          font-size: 1rem;
+          font-weight: 600;
+          transition: all 0.2s ease;
+          display: inline-flex;
+          align-items: center;
+          gap: 0.5rem;
+        }
+
+        .download-btn:hover {
+          background: #111827;
+          transform: translateY(-1px);
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        @media (max-width: 768px) {
+          .info-item {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.25rem;
+          }
+
+          .info-value {
+            text-align: left;
+            max-width: 100%;
+          }
+        }
+
+        /* Thumbnail Generator Styles */
+        .thumbnail-info {
+          padding: 1.5rem;
+          background: #f8fafc;
+          border: 1px solid #e2e8f0;
+          border-radius: 12px;
+          margin-top: 1rem;
+        }
+
+        .thumbnail-info h4 {
+          margin: 0 0 1rem 0;
+          color: #1e293b;
+          font-size: 1.125rem;
+          font-weight: 600;
+        }
+
+        .thumbnail-features {
+          list-style: none;
+          padding: 0;
+          margin: 0 0 1rem 0;
+        }
+
+        .thumbnail-features li {
+          padding: 0.5rem 0;
+          color: #475569;
+          font-size: 0.875rem;
+          border-bottom: 1px solid #e2e8f0;
+        }
+
+        .thumbnail-features li:last-child {
+          border-bottom: none;
+        }
+
+        .thumbnail-note {
+          margin: 0;
+          padding: 0.75rem;
+          background: #dbeafe;
+          border: 1px solid #93c5fd;
+          border-radius: 8px;
+          color: #1e40af;
+          font-size: 0.875rem;
+          font-style: italic;
+        }
+
+        /* Thumbnail Results Styles */
+        .thumbnail-results {
+          margin-top: 2rem;
+          padding: 1.5rem;
+          background: #ffffff;
+          border: 1px solid #e5e7eb;
+          border-radius: 12px;
+          box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        .thumbnail-results h3 {
+          margin: 0 0 1.5rem 0;
+          color: #111827;
+          font-size: 1.25rem;
+          font-weight: 600;
+        }
+
+        .thumbnail-content {
+          display: flex;
+          flex-direction: column;
+          gap: 2rem;
+        }
+
+        .thumbnails-grid {
+          display: flex;
+          flex-direction: column;
+          gap: 2rem;
+        }
+
+        .timestamp-group {
+          padding: 1.5rem;
+          background: #f9fafb;
+          border: 1px solid #e5e7eb;
+          border-radius: 12px;
+        }
+
+        .timestamp-group h4 {
+          margin: 0 0 1rem 0;
+          color: #374151;
+          font-size: 1rem;
+          font-weight: 600;
+        }
+
+        .aspect-ratios {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+          gap: 1rem;
+        }
+
+        .thumbnail-item {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          padding: 1rem;
+          background: #ffffff;
+          border: 1px solid #d1d5db;
+          border-radius: 8px;
+          transition: all 0.2s ease;
+        }
+
+        .thumbnail-item:hover {
+          border-color: #3b82f6;
+          box-shadow: 0 2px 8px rgba(59, 130, 246, 0.1);
+        }
+
+        .thumbnail-preview {
+          width: 100%;
+          height: 80px;
+          margin-bottom: 0.75rem;
+          border-radius: 6px;
+          overflow: hidden;
+          background: #f3f4f6;
+        }
+
+        .thumbnail-image {
+          width: 100%;
+          height: 80px;
+          object-fit: cover;
+          border-radius: 8px;
+        }
+
+        .thumbnail-info {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 0.25rem;
+          margin-bottom: 0.75rem;
+        }
+
+        .aspect-ratio {
+          font-weight: 600;
+          color: #111827;
+          font-size: 0.875rem;
+        }
+
+        .dimensions {
+          color: #6b7280;
+          font-size: 0.75rem;
+        }
+
+        .file-size {
+          color: #6b7280;
+          font-size: 0.75rem;
+        }
+
+        .download-thumbnail-btn {
+          padding: 0.5rem 1rem;
+          background: #1f2937;
+          color: white;
+          text-decoration: none;
+          border-radius: 6px;
+          font-size: 0.875rem;
+          font-weight: 500;
+          transition: all 0.2s ease;
+        }
+
+        .download-thumbnail-btn:hover {
+          background: #111827;
+          transform: translateY(-1px);
+        }
+
+        .batch-download {
+          display: flex;
+          justify-content: center;
+          padding-top: 1rem;
+          border-top: 1px solid #e5e7eb;
+        }
+
+        .download-all-btn {
+          padding: 1rem 2rem;
+          background: #3b82f6;
+          color: white;
+          text-decoration: none;
+          border-radius: 8px;
+          font-size: 1rem;
+          font-weight: 600;
+          transition: all 0.2s ease;
+          display: inline-flex;
+          align-items: center;
+          gap: 0.5rem;
+        }
+
+        .download-all-btn:hover {
+          background: #2563eb;
+          transform: translateY(-1px);
+          box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+        }
+
+        @media (max-width: 768px) {
+          .aspect-ratios {
+            grid-template-columns: 1fr;
+          }
+
+          .thumbnail-item {
+            padding: 0.75rem;
+          }
+
+          .thumbnail-preview {
+            height: 60px;
+          }
+        }
+
+        /* Custom Thumbnail Generator Styles */
+        .video-scrubber-container {
+          margin-top: 1.5rem;
+          padding: 1.5rem;
+          background: #f8fafc;
+          border: 1px solid #e2e8f0;
+          border-radius: 12px;
+        }
+
+        .video-scrubber-container h4 {
+          margin: 0 0 0.5rem 0;
+          color: #ffffff;
+          font-size: 1.125rem;
+          font-weight: 600;
+        }
+
+        .scrubber-instructions {
+          margin: 0 0 1.5rem 0;
+          color: #a1a1aa;
+          font-size: 0.875rem;
+          line-height: 1.5;
+        }
+
+        .video-preview-container {
+          display: flex;
+          flex-direction: column;
+          gap: 1rem;
+        }
+
+        .preview-video {
+          width: 100%;
+          max-height: 300px;
+          border-radius: 8px;
+          background: #000;
+          object-fit: contain;
+        }
+
+        .scrubber-container {
+          display: flex;
+          flex-direction: column;
+          gap: 0.5rem;
+        }
+
+        .video-scrubber {
+          width: 100%;
+          height: 6px;
+          border-radius: 3px;
+          background: #e2e8f0;
+          outline: none;
+          cursor: pointer;
+        }
+
+        .video-scrubber::-webkit-slider-thumb {
+          appearance: none;
+          width: 20px;
+          height: 20px;
+          border-radius: 50%;
+          background: #3b82f6;
+          cursor: pointer;
+          border: 2px solid #ffffff;
+          box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .video-scrubber::-moz-range-thumb {
+          width: 20px;
+          height: 20px;
+          border-radius: 50%;
+          background: #3b82f6;
+          cursor: pointer;
+          border: 2px solid #ffffff;
+          box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .time-display {
+          display: flex;
+          justify-content: space-between;
+          font-size: 0.75rem;
+          color: #64748b;
+        }
+
+        .thumbnail-result {
+          margin-top: 1.5rem;
+        }
+
+        /* Small Download Button Styles */
+        .thumbnail-download-section {
+          margin-top: 1.5rem;
+          padding: 1rem;
+          background: #f8fafc;
+          border: 1px solid #e2e8f0;
+          border-radius: 8px;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+        }
+
+        .download-info {
+          display: flex;
+          flex-direction: column;
+          gap: 0.25rem;
+        }
+
+        .download-text {
+          font-weight: 500;
+          color: #1e293b;
+          font-size: 0.875rem;
+        }
+
+        .file-details {
+          font-size: 0.75rem;
+          color: #64748b;
+        }
+
+        .small-download-btn {
+          background: #3b82f6;
+          color: white;
+          padding: 0.5rem 1rem;
+          border-radius: 6px;
+          text-decoration: none;
+          font-size: 0.875rem;
+          font-weight: 500;
+          transition: background-color 0.2s;
+          white-space: nowrap;
+        }
+
+        .small-download-btn:hover {
+          background: #2563eb;
+        }
+
+        @media (max-width: 640px) {
+          .thumbnail-download-section {
+            flex-direction: column;
+            gap: 1rem;
+            align-items: stretch;
+          }
+
+          .small-download-btn {
+            text-align: center;
+          }
+        }
+
+
+        .video-preview-container h4 {
+          margin: 0 0 0.5rem 0;
+          color: #1e293b;
+          font-size: 1.125rem;
+          font-weight: 600;
+        }
+
+        .preview-instructions {
+          margin: 0 0 1.5rem 0;
+          color: #64748b;
+          font-size: 0.875rem;
+          line-height: 1.5;
+        }
+
+        .video-preview-wrapper {
+          display: flex;
+          flex-direction: column;
+          gap: 1rem;
+        }
+
+        .preview-video {
+          width: 100%;
+          max-height: 300px;
+          border-radius: 8px;
+          background: #000;
+          object-fit: contain;
+        }
+
+        .timeline-container {
+          position: relative;
+        }
+
+        .timeline {
+          position: relative;
+          height: 40px;
+          background: #e2e8f0;
+          border-radius: 20px;
+          cursor: pointer;
+          overflow: hidden;
+          transition: background-color 0.1s ease;
+          will-change: auto;
+          border: 2px solid transparent;
+        }
+
+        .timeline:hover {
+          background: #cbd5e1;
+          border-color: #94a3b8;
+        }
+
+        .selected-marker {
+          position: absolute;
+          top: 50%;
+          transform: translateY(-50%);
+          width: 12px;
+          height: 12px;
+          background: #3b82f6;
+          border: 2px solid #ffffff;
+          border-radius: 50%;
+          cursor: pointer;
+          z-index: 2;
+          transition: background-color 0.15s ease;
+          will-change: background-color;
+        }
+
+        .selected-marker:hover {
+          background: #2563eb;
+        }
+
+        .hover-indicator {
+          position: absolute;
+          top: 0;
+          width: 2px;
+          height: 100%;
+          background: #ef4444;
+          z-index: 1;
+          pointer-events: none;
+          will-change: left;
+        }
+
+        .timeline-labels {
+          display: flex;
+          justify-content: space-between;
+          margin-top: 0.5rem;
+          font-size: 0.75rem;
+          color: #64748b;
+        }
+
+        .hover-time-display {
+          position: absolute;
+          top: -30px;
+          left: 50%;
+          transform: translateX(-50%);
+          background: #1f2937;
+          color: white;
+          padding: 0.25rem 0.5rem;
+          border-radius: 4px;
+          font-size: 0.75rem;
+          font-weight: 500;
+          pointer-events: none;
+          z-index: 3;
+        }
+
+        .selected-timestamps {
+          margin-top: 1rem;
+          padding: 1rem;
+          background: #ffffff;
+          border: 1px solid #e2e8f0;
+          border-radius: 8px;
+        }
+
+        .selected-timestamps h5 {
+          margin: 0 0 0.75rem 0;
+          color: #374151;
+          font-size: 0.875rem;
+          font-weight: 600;
+        }
+
+        .timestamp-list {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 0.5rem;
+        }
+
+        .timestamp-item {
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          padding: 0.5rem 0.75rem;
+          background: #dbeafe;
+          border: 1px solid #93c5fd;
+          border-radius: 20px;
+          font-size: 0.875rem;
+          color: #1e40af;
+        }
+
+        .remove-timestamp {
+          background: none;
+          border: none;
+          color: #ef4444;
+          cursor: pointer;
+          font-size: 1rem;
+          font-weight: bold;
+          padding: 0;
+          width: 16px;
+          height: 16px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          border-radius: 50%;
+          transition: all 0.2s ease;
+        }
+
+        .remove-timestamp:hover {
+          background: #ef4444;
+          color: white;
+        }
+
+        .no-timestamps {
+          margin: 0;
+          color: #9ca3af;
+          font-size: 0.875rem;
+          font-style: italic;
+        }
+
+        @media (max-width: 768px) {
+          .video-preview-container {
+            padding: 1rem;
+          }
+
+          .preview-video {
+            max-height: 200px;
+          }
+
+          .timestamp-list {
+            flex-direction: column;
+          }
+        }
+      `}</style>
+    </>
+  );
+}
+
+
+
+
+
