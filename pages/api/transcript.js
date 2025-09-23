@@ -51,11 +51,11 @@ export default async function handler(req, res) {
     const audioCommand = `ffmpeg -i "${inputFile}" -vn -acodec mp3 -ar 16000 -ac 1 "${audioFile}"`;
     
     console.log("Extracting audio...");
-    await execAsync(audioCommand);
+    await execAsync(audioCommand, { timeout: 0 }); // No timeout
 
     // Step 2: Get video duration
     const durationCommand = `ffprobe -v quiet -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "${inputFile}"`;
-    const { stdout: durationOutput } = await execAsync(durationCommand);
+    const { stdout: durationOutput } = await execAsync(durationCommand, { timeout: 0 }); // No timeout
     const duration = parseFloat(durationOutput.trim());
 
     // Step 3: Transcribe audio using Whisper

@@ -28,7 +28,7 @@ const getVideoDuration = async (videoPath) => {
 const extractFrame = async (videoPath, timestamp, outputPath) => {
   try {
     const command = `ffmpeg -i "${videoPath}" -ss ${timestamp} -vframes 1 -q:v 2 "${outputPath}"`;
-    await execAsync(command);
+    await execAsync(command, { timeout: 0 }); // No timeout
     return true;
   } catch (error) {
     console.error(`Error extracting frame at ${timestamp}:`, error);
@@ -44,7 +44,7 @@ const generateThumbnails = async (sourceImage, outputDir, baseName) => {
     // Simply copy the extracted frame without any resizing
     const command = `ffmpeg -i "${sourceImage}" -q:v 2 "${outputPath}"`;
     console.log(`Generating thumbnail with command: ${command}`);
-    await execAsync(command);
+    await execAsync(command, { timeout: 0 }); // No timeout
     
     if (fs.existsSync(outputPath)) {
       const stats = fs.statSync(outputPath);

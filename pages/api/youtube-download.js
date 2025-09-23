@@ -11,36 +11,63 @@ export const config = {
   },
 };
 
-// Helper function to download YouTube video
-const downloadYouTubeVideo = async (url, outputDir) => {
-  console.log(`Starting YouTube download: ${url}`);
+// Helper function to download video from various platforms
+const downloadVideo = async (url, outputDir) => {
+  console.log(`Starting video download: ${url}`);
   
   const timestamp = Date.now();
-  const outputPath = path.join(outputDir, `youtube_${timestamp}.%(ext)s`);
+  const outputPath = path.join(outputDir, `video_${timestamp}.%(ext)s`);
   
   try {
-    // Use yt-dlp command to get highest quality available
-    const command = `yt-dlp "${url}" -f "bestvideo[height<=2160][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=2160]+bestaudio/bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best[ext=mp4]/best" -o "${outputPath}" --no-playlist --write-info-json --write-thumbnail --merge-output-format mp4 --prefer-ffmpeg`;
+    // Use yt-dlp with Instagram-specific handling
+    let command;
+    
+    if (url.includes('instagram.com')) {
+      // Instagram-specific command with better handling for age-restricted content
+      command = `yt-dlp "${url}" -f "best" -o "${outputPath}" --no-playlist --write-info-json --write-thumbnail --merge-output-format mp4 --prefer-ffmpeg --no-check-certificate --user-agent "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" --age-limit 18 --postprocessor-args "ffmpeg:-c:v libx264 -c:a aac -movflags +faststart"`;
+    } else {
+      // Standard command for other platforms
+      command = `yt-dlp "${url}" -f "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo[ext=mp4]+bestaudio/bestvideo+bestaudio/best[ext=mp4]/best" -o "${outputPath}" --no-playlist --write-info-json --write-thumbnail --merge-output-format mp4 --prefer-ffmpeg --no-check-certificate --postprocessor-args "ffmpeg:-c:v libx264 -c:a aac -movflags +faststart"`;
+    }
     
     console.log(`Executing command: ${command}`);
-    const { stdout, stderr } = await execAsync(command);
     
+    const result = await execAsync(command, { 
+      timeout: 0, // No timeout
+      maxBuffer: 1024 * 1024 * 10 // 10MB buffer
+    });
+    
+    const { stdout, stderr } = result;
+    console.log('Download stdout:', stdout);
     if (stderr) {
-      console.log('yt-dlp stderr:', stderr);
-    }
-    if (stdout) {
-      console.log('yt-dlp stdout:', stdout);
+      console.log('Download stderr:', stderr);
+      // Don't treat stderr as error, download tools often output info to stderr
     }
     
     // Find the downloaded file
     const files = fs.readdirSync(outputDir);
-    const videoFile = files.find(file => file.startsWith(`youtube_${timestamp}`) && file.endsWith('.mp4'));
-    const infoFile = files.find(file => file.startsWith(`youtube_${timestamp}`) && file.endsWith('.info.json'));
-    const thumbnailFile = files.find(file => file.startsWith(`youtube_${timestamp}`) && (file.endsWith('.jpg') || file.endsWith('.webp')));
+    console.log('Available files in uploads directory:', files);
+    
+    // Look for video files with our timestamp
+    const videoFiles = files.filter(file => file.startsWith(`video_${timestamp}`));
+    console.log('Files matching timestamp:', videoFiles);
+    
+    // Prioritize MP4, then other video formats
+    const videoFile = videoFiles.find(file => file.endsWith('.mp4')) || 
+                     videoFiles.find(file => file.endsWith('.webm')) ||
+                     videoFiles.find(file => file.endsWith('.mkv')) ||
+                     videoFiles.find(file => file.endsWith('.avi')) ||
+                     videoFiles.find(file => file.endsWith('.mov'));
+    
+    const infoFile = files.find(file => file.startsWith(`video_${timestamp}`) && file.endsWith('.info.json'));
+    const thumbnailFile = files.find(file => file.startsWith(`video_${timestamp}`) && (file.endsWith('.jpg') || file.endsWith('.webp')));
     
     if (!videoFile) {
-      throw new Error('Downloaded video file not found');
+      console.error('No video file found. Available files:', files);
+      throw new Error(`Downloaded video file not found. Available files: ${files.join(', ')}`);
     }
+    
+    console.log(`Found video file: ${videoFile}`);
     
     const fullPath = path.join(outputDir, videoFile);
     const stats = fs.statSync(fullPath);
@@ -63,7 +90,7 @@ const downloadYouTubeVideo = async (url, outputDir) => {
       path: fullPath,
       size: stats.size,
       sizeFormatted: formatFileSize(stats.size),
-      title: videoInfo.title || 'Unknown Title',
+      title: videoInfo.title || 'Downloaded Video',
       duration: videoInfo.duration || 0,
       uploader: videoInfo.uploader || 'Unknown',
       thumbnail: thumbnailFile ? path.join(outputDir, thumbnailFile) : null,
@@ -74,6 +101,13 @@ const downloadYouTubeVideo = async (url, outputDir) => {
     
   } catch (error) {
     console.error('Download error:', error);
+    console.error('Error details:', {
+      message: error.message,
+      code: error.code,
+      signal: error.signal,
+      stdout: error.stdout,
+      stderr: error.stderr
+    });
     throw new Error(`Download failed: ${error.message}`);
   }
 };
@@ -109,12 +143,23 @@ export default async function handler(req, res) {
   const { url } = req.body;
 
   if (!url) {
-    return res.status(400).json({ error: "YouTube URL is required" });
+    return res.status(400).json({ error: "Video URL is required" });
   }
 
-  // Basic URL validation
-  if (!url.includes('youtube.com') && !url.includes('youtu.be')) {
-    return res.status(400).json({ error: "Please provide a valid YouTube URL" });
+  // Enhanced URL validation for multiple platforms
+  const supportedPlatforms = [
+    'youtube.com', 'youtu.be', 'vimeo.com', 'twitter.com', 'x.com', 
+    'tiktok.com', 'instagram.com', 'facebook.com', 'twitch.tv',
+    'dailymotion.com', 'rumble.com', 'bitchute.com'
+  ];
+  
+  const isValidUrl = supportedPlatforms.some(platform => url.includes(platform));
+  
+  if (!isValidUrl) {
+    return res.status(400).json({ 
+      error: "Please provide a valid video URL from supported platforms",
+      supportedPlatforms: supportedPlatforms
+    });
   }
 
   const uploadsDir = path.join(process.cwd(), 'uploads');
@@ -125,10 +170,10 @@ export default async function handler(req, res) {
   }
 
   try {
-    console.log(`Processing YouTube download request: ${url}`);
+    console.log(`Processing video download request: ${url}`);
     
     // Download the video
-    const downloadResult = await downloadYouTubeVideo(url, uploadsDir);
+    const downloadResult = await downloadVideo(url, uploadsDir);
     
     console.log(`Download completed: ${downloadResult.filename} (${downloadResult.sizeFormatted})`);
     
@@ -152,7 +197,7 @@ export default async function handler(req, res) {
     return res.status(200).json(response);
 
   } catch (error) {
-    console.error("Error downloading YouTube video:", error);
+    console.error("Error downloading video:", error);
     
     return res.status(500).json({ 
       error: "Failed to download video", 

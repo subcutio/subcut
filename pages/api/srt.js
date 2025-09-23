@@ -12,6 +12,139 @@ globalThis.File = File;
 
 const execAsync = promisify(exec);
 
+// Configuration for subtitle formatting
+const DEFAULT_MAX_CHARS = 32; // Default character limit per line
+const DEFAULT_MODEL = 'whisper-1'; // Default Whisper model
+
+/**
+ * Split text into lines with character limit
+ * @param {string} text - The text to split
+ * @param {number} maxChars - Maximum characters per line
+ * @returns {Array} Array of text lines
+ */
+function splitTextIntoLines(text, maxChars = DEFAULT_MAX_CHARS) {
+  if (!text || text.length <= maxChars) {
+    return [text];
+  }
+
+  const words = text.split(' ');
+  const lines = [];
+  let currentLine = '';
+
+  for (const word of words) {
+    // If adding this word would exceed the limit
+    if (currentLine.length + word.length + 1 > maxChars) {
+      // If current line is not empty, add it to lines
+      if (currentLine.trim()) {
+        lines.push(currentLine.trim());
+        currentLine = word;
+      } else {
+        // If word itself is longer than maxChars, split it
+        if (word.length > maxChars) {
+          lines.push(word.substring(0, maxChars));
+          currentLine = word.substring(maxChars);
+        } else {
+          currentLine = word;
+        }
+      }
+    } else {
+      // Add word to current line
+      currentLine += (currentLine ? ' ' : '') + word;
+    }
+  }
+
+  // Add the last line if it's not empty
+  if (currentLine.trim()) {
+    lines.push(currentLine.trim());
+  }
+
+  return lines;
+}
+
+/**
+ * Parse SRT content and reformat with character limits
+ * @param {string} srtContent - Original SRT content
+ * @param {number} maxChars - Maximum characters per line
+ * @returns {string} Reformatted SRT content
+ */
+function reformatSrtWithCharacterLimit(srtContent, maxChars = DEFAULT_MAX_CHARS) {
+  const blocks = srtContent.split('\n\n').filter(block => block.trim());
+  const reformattedBlocks = [];
+  let subtitleNumber = 1;
+
+  for (const block of blocks) {
+    const lines = block.trim().split('\n');
+    if (lines.length < 3) continue; // Skip invalid blocks
+
+    const number = lines[0];
+    const timestamp = lines[1];
+    const text = lines.slice(2).join(' ').trim();
+
+    // Parse timestamp
+    const timestampMatch = timestamp.match(/(\d{2}:\d{2}:\d{2},\d{3}) --> (\d{2}:\d{2}:\d{2},\d{3})/);
+    if (!timestampMatch) continue;
+
+    const startTime = timestampMatch[1];
+    const endTime = timestampMatch[2];
+
+    // Convert timestamps to milliseconds for easier calculation
+    const startMs = timeToMs(startTime);
+    const endMs = timeToMs(endTime);
+    const duration = endMs - startMs;
+
+    // Split text into lines
+    const textLines = splitTextIntoLines(text, maxChars);
+
+    if (textLines.length === 1) {
+      // Single line - keep original timing
+      reformattedBlocks.push(`${subtitleNumber}\n${timestamp}\n${textLines[0]}`);
+      subtitleNumber++;
+    } else {
+      // Multiple lines - distribute time evenly
+      const timePerLine = duration / textLines.length;
+
+      for (let i = 0; i < textLines.length; i++) {
+        const lineStartMs = startMs + (i * timePerLine);
+        const lineEndMs = startMs + ((i + 1) * timePerLine);
+
+        const lineStartTime = msToTime(lineStartMs);
+        const lineEndTime = msToTime(lineEndMs);
+
+        reformattedBlocks.push(`${subtitleNumber}\n${lineStartTime} --> ${lineEndTime}\n${textLines[i]}`);
+        subtitleNumber++;
+      }
+    }
+  }
+
+  return reformattedBlocks.join('\n\n') + '\n';
+}
+
+/**
+ * Convert SRT timestamp to milliseconds
+ * @param {string} timeStr - Time string in format HH:MM:SS,mmm
+ * @returns {number} Milliseconds
+ */
+function timeToMs(timeStr) {
+  const [time, ms] = timeStr.split(',');
+  const [hours, minutes, seconds] = time.split(':').map(Number);
+  return (hours * 3600 + minutes * 60 + seconds) * 1000 + parseInt(ms);
+}
+
+/**
+ * Convert milliseconds to SRT timestamp
+ * @param {number} ms - Milliseconds
+ * @returns {string} Time string in format HH:MM:SS,mmm
+ */
+function msToTime(ms) {
+  const totalSeconds = Math.floor(ms / 1000);
+  const milliseconds = Math.floor(ms % 1000);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')},${milliseconds.toString().padStart(3, '0')}`;
+}
+
 export const config = {
   api: { 
     bodyParser: false,
@@ -37,10 +170,12 @@ export default async function handler(req, res) {
     const inputFile = files.file[0].filepath;
     const originalName = files.file[0].originalFilename;
     
-    // Get language from form data
+    // Get parameters from form data
     const language = Array.isArray(fields.language) ? fields.language[0] : fields.language || 'en';
+    const maxChars = parseInt(Array.isArray(fields.maxChars) ? fields.maxChars[0] : fields.maxChars) || DEFAULT_MAX_CHARS;
+    const model = Array.isArray(fields.model) ? fields.model[0] : fields.model || DEFAULT_MODEL;
     
-    console.log('Processing SRT generation for:', originalName, 'Language:', language);
+    console.log('Processing SRT generation for:', originalName, 'Language:', language, 'Max chars:', maxChars, 'Model:', model);
 
     // Extract audio from video
     const audioFile = path.join("./uploads", `audio_${Date.now()}.mp3`);
@@ -48,7 +183,7 @@ export default async function handler(req, res) {
     // Extract audio from video - using MP3 format which Whisper prefers
     const extractCommand = `ffmpeg -i "${inputFile}" -vn -acodec mp3 -ar 16000 -ac 1 -b:a 128k "${audioFile}"`;
     console.log('Extracting audio:', extractCommand);
-    await execAsync(extractCommand);
+    await execAsync(extractCommand, { timeout: 0 }); // No timeout
     
     // Check if audio file was created and has content
     if (!fs.existsSync(audioFile)) {
@@ -82,13 +217,18 @@ export default async function handler(req, res) {
       // Call Whisper API using the official SDK
       const transcription = await openai.audio.transcriptions.create({
         file: audioFileObject,
-        model: 'whisper-1',
+        model: model,
         response_format: 'srt',
         language: language,
       });
 
       console.log('Transcription received, length:', transcription.length);
-      fs.writeFileSync(srtFile, transcription);
+      
+      // Reformat SRT with character limits
+      const reformattedSrt = reformatSrtWithCharacterLimit(transcription, maxChars);
+      console.log('SRT reformatted with character limit:', maxChars);
+      
+      fs.writeFileSync(srtFile, reformattedSrt);
       
     } catch (whisperError) {
       console.error('Whisper API error:', whisperError);
