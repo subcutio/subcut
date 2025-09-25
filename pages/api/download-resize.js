@@ -15,7 +15,11 @@ export default async function handler(req, res) {
   try {
     const filePath = path.join("./uploads", file);
     
+    console.log('Download request for file:', file);
+    console.log('Looking for file at path:', filePath);
+    
     if (!fs.existsSync(filePath)) {
+      console.log('File not found at path:', filePath);
       return res.status(404).json({ error: "File not found" });
     }
 
@@ -32,8 +36,10 @@ export default async function handler(req, res) {
 
     fileStream.on('end', () => {
       try {
-        fs.unlinkSync(filePath);
-        console.log(`Downloaded and cleaned up: ${file}`);
+        // Don't delete immediately - let's debug first
+        console.log(`Download completed for: ${file}`);
+        // fs.unlinkSync(filePath);
+        // console.log(`Downloaded and cleaned up: ${file}`);
       } catch (cleanupError) {
         console.error("Error cleaning up file:", cleanupError);
       }

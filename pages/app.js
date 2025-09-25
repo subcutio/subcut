@@ -78,6 +78,24 @@ export default function Home() {
   const [downloadLoading, setDownloadLoading] = useState(false);
   const [downloadError, setDownloadError] = useState('');
   
+  // Video Resizer service states
+  const [resizerFile, setResizerFile] = useState(null);
+  const [resizerLoading, setResizerLoading] = useState(false);
+  const [resizerError, setResizerError] = useState('');
+  const [resizerSuccess, setResizerSuccess] = useState('');
+  const [selectedSize, setSelectedSize] = useState('1080x1920'); // Default to vertical
+  const [resizeMode, setResizeMode] = useState('scale'); // 'scale' or 'crop'
+  
+  // Video Trimmer service states
+  const [trimmerFile, setTrimmerFile] = useState(null);
+  const [trimmerLoading, setTrimmerLoading] = useState(false);
+  const [trimmerError, setTrimmerError] = useState('');
+  const [trimmerSuccess, setTrimmerSuccess] = useState('');
+  const [startTime, setStartTime] = useState('00:00:00');
+  const [endTime, setEndTime] = useState('00:00:10');
+  const [videoDuration, setVideoDuration] = useState(0);
+  const [trimRanges, setTrimRanges] = useState([{ id: 1, start: '00:00:00', end: '00:00:10' }]);
+  
   
   
   // Helper function to format time
@@ -733,6 +751,151 @@ export default function Home() {
     }
   };
 
+  // Video Resizer handler
+  const handleResizerSubmit = async (e) => {
+    e.preventDefault();
+    setResizerError("");
+    setResizerSuccess("");
+
+    if (!resizerFile) {
+      setResizerError("Please select a video file");
+      return;
+    }
+
+    setResizerLoading(true);
+
+    try {
+      const formData = new FormData();
+      formData.append('video', resizerFile);
+      formData.append('size', selectedSize);
+      formData.append('mode', resizeMode);
+
+      const response = await fetch('/api/resize-new', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Resize failed');
+      }
+
+      setResizerSuccess(`Video resized successfully! New size: ${selectedSize}`);
+      
+      // Auto-dismiss success message after 3 seconds
+      setTimeout(() => {
+        setResizerSuccess('');
+      }, 3000);
+      
+      // Trigger download
+      const link = document.createElement('a');
+      link.href = data.downloadUrl;
+      link.download = data.filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+    } catch (err) {
+      setResizerError(err.message);
+      
+      // Auto-dismiss error message after 5 seconds
+      setTimeout(() => {
+        setResizerError('');
+      }, 5000);
+    } finally {
+      setResizerLoading(false);
+    }
+  };
+
+  // Add new trim range
+  const addTrimRange = () => {
+    const newId = Math.max(...trimRanges.map(r => r.id)) + 1;
+    setTrimRanges([...trimRanges, { id: newId, start: '00:00:00', end: '00:00:10' }]);
+  };
+
+  // Remove trim range
+  const removeTrimRange = (id) => {
+    if (trimRanges.length > 1) {
+      setTrimRanges(trimRanges.filter(range => range.id !== id));
+    }
+  };
+
+  // Update trim range
+  const updateTrimRange = (id, field, value) => {
+    setTrimRanges(trimRanges.map(range => 
+      range.id === id ? { ...range, [field]: value } : range
+    ));
+  };
+
+  // Video Trimmer handler
+  const handleTrimmerSubmit = async (e) => {
+    e.preventDefault();
+    setTrimmerError("");
+    setTrimmerSuccess("");
+
+    if (!trimmerFile) {
+      setTrimmerError("Please select a video file");
+      return;
+    }
+
+    // Validate all trim ranges
+    for (const range of trimRanges) {
+      if (!range.start || !range.end) {
+        setTrimmerError("Please enter both start and end times for all ranges");
+        return;
+      }
+    }
+
+    setTrimmerLoading(true);
+
+    try {
+      const formData = new FormData();
+      formData.append('video', trimmerFile);
+      formData.append('trimRanges', JSON.stringify(trimRanges));
+
+      const response = await fetch('/api/trim-video', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Trim failed');
+      }
+
+      setTrimmerSuccess(`Video trimmed successfully! Created ${data.totalClips} clip(s)`);
+      
+      // Auto-dismiss success message after 3 seconds
+      setTimeout(() => {
+        setTrimmerSuccess('');
+      }, 3000);
+      
+      // Trigger downloads for all clips
+      data.clips.forEach((clip, index) => {
+        setTimeout(() => {
+          const link = document.createElement('a');
+          link.href = clip.downloadUrl;
+          link.download = clip.filename;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        }, index * 500); // Stagger downloads by 500ms
+      });
+
+    } catch (err) {
+      setTrimmerError(err.message);
+      
+      // Auto-dismiss error message after 5 seconds
+      setTimeout(() => {
+        setTrimmerError('');
+      }, 5000);
+    } finally {
+      setTrimmerLoading(false);
+    }
+  };
+
 
 
   const allServices = [
@@ -740,6 +903,8 @@ export default function Home() {
     { id: 'transcript', name: 'Transcript Generation', icon: '◊', description: 'Generate clean text transcripts from video' },
     { id: 'thumbnails', name: 'Thumbnail Generator', icon: '◉', description: 'Generate thumbnails in multiple aspect ratios' },
     { id: 'downloader', name: 'Link Downloader', icon: '⬇', description: 'Download videos from YouTube, TikTok, Instagram, X, and more' },
+    { id: 'resizer', name: 'Video Resizer', icon: '⧉', description: 'Resize, scale, and crop videos to different sizes' },
+    { id: 'trimmer', name: 'Video Trimmer', icon: '✂', description: 'Trim videos by selecting start and end timestamps' },
   ];
 
   // Filter services based on search query
@@ -1925,6 +2090,284 @@ export default function Home() {
                         </>
                       ) : (
                         'Download Video'
+                      )}
+                    </button>
+                  </form>
+                </div>
+              </div>
+            )}
+
+            {activeService === 'resizer' && (
+              <div className="service-content">
+                <div className="service-header">
+                  <h2>Video Resizer</h2>
+                  <p>Resize, scale, and crop videos to different sizes for social media platforms</p>
+                </div>
+                
+                <div className="form-container">
+                  <form onSubmit={handleResizerSubmit} className="video-form">
+                    <div className="form-group">
+                      <label htmlFor="resizer-file-input" className="file-label">
+                        <div 
+                          className="file-input-wrapper"
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                          }}
+                          onDragEnter={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                          }}
+                          onDragLeave={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            const files = e.dataTransfer.files;
+                            if (files && files.length > 0) {
+                              setResizerFile(files[0]);
+                            }
+                          }}
+                        >
+                          <input
+                            id="resizer-file-input"
+                            type="file"
+                            accept="video/mp4,video/mov,video/avi"
+                            onChange={(e) => setResizerFile(e.target.files[0])}
+                            className="file-input"
+                          />
+                          <div className="file-input-display">
+                            {resizerFile ? (
+                              <div className="file-selected">
+                                <span className="file-name">{resizerFile.name}</span>
+                                <span className="file-size">({(resizerFile.size / (1024 * 1024)).toFixed(1)} MB)</span>
+                              </div>
+                            ) : (
+                              <div className="file-placeholder">
+                                <span className="upload-icon">📁</span>
+                                <span>Choose video file or drag & drop</span>
+                                <span className="file-hint">Supports .mp4, .mov, .avi • Max 10GB</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </label>
+                    </div>
+
+                    <div className="form-group">
+                      <label htmlFor="resize-mode">Resize Mode</label>
+                      <select
+                        id="resize-mode"
+                        value={resizeMode}
+                        onChange={(e) => setResizeMode(e.target.value)}
+                        className="time-input"
+                      >
+                        <option value="scale">Scale (Fit to size)</option>
+                        <option value="crop">Crop (Remove black bars)</option>
+                      </select>
+                    </div>
+
+                    <div className="form-group">
+                      <label htmlFor="size-select">Target Size</label>
+                      <select
+                        id="size-select"
+                        value={selectedSize}
+                        onChange={(e) => setSelectedSize(e.target.value)}
+                        className="time-input"
+                      >
+                        <optgroup label="Vertical (Stories/Reels)">
+                          <option value="1080x1920">1080x1920 (9:16) - Instagram/TikTok Stories</option>
+                          <option value="1080x1350">1080x1350 (4:5) - Instagram Post</option>
+                          <option value="1080x1080">1080x1080 (1:1) - Instagram Square</option>
+                        </optgroup>
+                        <optgroup label="Horizontal (YouTube/Landscape)">
+                          <option value="1920x1080">1920x1080 (16:9) - YouTube HD</option>
+                          <option value="1280x720">1280x720 (16:9) - YouTube 720p</option>
+                          <option value="854x480">854x480 (16:9) - YouTube 480p</option>
+                        </optgroup>
+                        <optgroup label="Custom Sizes">
+                          <option value="1080x608">1080x608 (16:9) - Wide</option>
+                          <option value="720x1280">720x1280 (9:16) - Mobile</option>
+                          <option value="640x640">640x640 (1:1) - Square</option>
+                        </optgroup>
+                      </select>
+                    </div>
+
+                    {resizerError && (
+                      <div className="error-message">
+                        <span className="error-icon">⚠️</span>
+                        {resizerError}
+                      </div>
+                    )}
+
+                    {resizerSuccess && (
+                      <div className="success-message">
+                        <span className="success-icon">✅</span>
+                        {resizerSuccess}
+                      </div>
+                    )}
+
+                    <button 
+                      type="submit" 
+                      disabled={resizerLoading || !resizerFile}
+                      className="submit-button"
+                    >
+                      {resizerLoading ? (
+                        <>
+                          <span className="spinner"></span>
+                          Resizing Video...
+                        </>
+                      ) : (
+                        'Resize Video'
+                      )}
+                    </button>
+                  </form>
+                </div>
+              </div>
+            )}
+
+            {activeService === 'trimmer' && (
+              <div className="service-content">
+                <div className="service-header">
+                  <h2>Video Trimmer</h2>
+                  <p>Trim videos by selecting start and end timestamps with lossless quality</p>
+                </div>
+                
+                <div className="form-container">
+                  <form onSubmit={handleTrimmerSubmit} className="video-form">
+                    <div className="form-group">
+                      <label htmlFor="trimmer-file-input" className="file-label">
+                        <div 
+                          className="file-input-wrapper"
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                          }}
+                          onDragEnter={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                          }}
+                          onDragLeave={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            const files = e.dataTransfer.files;
+                            if (files && files.length > 0) {
+                              setTrimmerFile(files[0]);
+                            }
+                          }}
+                        >
+                          <input
+                            id="trimmer-file-input"
+                            type="file"
+                            accept="video/mp4,video/mov,video/avi"
+                            onChange={(e) => setTrimmerFile(e.target.files[0])}
+                            className="file-input"
+                          />
+                          <div className="file-input-display">
+                            {trimmerFile ? (
+                              <div className="file-selected">
+                                <span className="file-name">{trimmerFile.name}</span>
+                                <span className="file-size">({(trimmerFile.size / (1024 * 1024)).toFixed(1)} MB)</span>
+                              </div>
+                            ) : (
+                              <div className="file-placeholder">
+                                <span className="upload-icon">📁</span>
+                                <span>Choose video file or drag & drop</span>
+                                <span className="file-hint">Supports .mp4, .mov, .avi • Max 10GB</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </label>
+                    </div>
+
+                    <div className="form-group">
+                      <label>Trim Ranges</label>
+                      {trimRanges.map((range, index) => (
+                        <div key={range.id} className="trim-range">
+                          <div className="trim-range-header">
+                            <span className="trim-range-label">Clip {index + 1}</span>
+                            {trimRanges.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => removeTrimRange(range.id)}
+                                className="remove-trim-btn"
+                              >
+                                ✕
+                              </button>
+                            )}
+                          </div>
+                          <div className="trim-inputs">
+                            <div className="trim-input-group">
+                              <label htmlFor={`start-${range.id}`}>Start (HH:MM:SS)</label>
+                              <input
+                                id={`start-${range.id}`}
+                                type="text"
+                                value={range.start}
+                                onChange={(e) => updateTrimRange(range.id, 'start', e.target.value)}
+                                placeholder="00:00:00"
+                                className="time-input"
+                                pattern="[0-9]{2}:[0-9]{2}:[0-9]{2}"
+                                required
+                              />
+                            </div>
+                            <div className="trim-input-group">
+                              <label htmlFor={`end-${range.id}`}>End (HH:MM:SS)</label>
+                              <input
+                                id={`end-${range.id}`}
+                                type="text"
+                                value={range.end}
+                                onChange={(e) => updateTrimRange(range.id, 'end', e.target.value)}
+                                placeholder="00:00:10"
+                                className="time-input"
+                                pattern="[0-9]{2}:[0-9]{2}:[0-9]{2}"
+                                required
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={addTrimRange}
+                        className="add-trim-btn"
+                      >
+                        + Add Another Clip
+                      </button>
+                    </div>
+
+                    {trimmerError && (
+                      <div className="error-message">
+                        <span className="error-icon">⚠️</span>
+                        {trimmerError}
+                      </div>
+                    )}
+
+                    {trimmerSuccess && (
+                      <div className="success-message">
+                        <span className="success-icon">✅</span>
+                        {trimmerSuccess}
+                      </div>
+                    )}
+
+                    <button 
+                      type="submit" 
+                      disabled={trimmerLoading || !trimmerFile}
+                      className="submit-button"
+                    >
+                      {trimmerLoading ? (
+                        <>
+                          <span className="spinner"></span>
+                          Trimming Video...
+                        </>
+                      ) : (
+                        `Trim Video (${trimRanges.length} clip${trimRanges.length > 1 ? 's' : ''})`
                       )}
                     </button>
                   </form>
@@ -4063,6 +4506,80 @@ export default function Home() {
         .download-actions {
           display: flex;
           justify-content: center;
+        }
+
+        /* Video Trimmer Styles */
+        .trim-range {
+          background: rgba(255, 255, 255, 0.05);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          border-radius: 8px;
+          padding: 1rem;
+          margin-bottom: 1rem;
+        }
+
+        .trim-range-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 0.75rem;
+        }
+
+        .trim-range-label {
+          font-weight: 600;
+          color: #ffffff;
+          font-size: 0.875rem;
+        }
+
+        .remove-trim-btn {
+          background: rgba(255, 0, 0, 0.2);
+          border: 1px solid rgba(255, 0, 0, 0.3);
+          color: #ff6666;
+          border-radius: 4px;
+          padding: 0.25rem 0.5rem;
+          font-size: 0.75rem;
+          cursor: pointer;
+          transition: all 0.3s ease;
+        }
+
+        .remove-trim-btn:hover {
+          background: rgba(255, 0, 0, 0.3);
+          border-color: rgba(255, 0, 0, 0.5);
+        }
+
+        .trim-inputs {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 1rem;
+        }
+
+        .trim-input-group {
+          display: flex;
+          flex-direction: column;
+          gap: 0.5rem;
+        }
+
+        .trim-input-group label {
+          font-size: 0.75rem;
+          color: #cccccc;
+          font-weight: 500;
+        }
+
+        .add-trim-btn {
+          background: #1f2937;
+          border: 1px solid #374151;
+          color: #ffffff;
+          border-radius: 8px;
+          padding: 0.75rem 1rem;
+          font-size: 0.875rem;
+          cursor: pointer;
+          transition: all 0.3s ease;
+          width: 100%;
+          margin-top: 0.5rem;
+        }
+
+        .add-trim-btn:hover {
+          background: #374151;
+          border-color: #4b5563;
         }
 
         .download-btn {
