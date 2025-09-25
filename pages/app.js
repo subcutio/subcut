@@ -72,6 +72,12 @@ export default function Home() {
   // Video ref for thumbnail preview
   const thumbnailVideoRef = useRef(null);
   
+  // Universal Downloader service states
+  const [downloadUrl, setDownloadUrl] = useState('');
+  const [downloadResult, setDownloadResult] = useState(null);
+  const [downloadLoading, setDownloadLoading] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
+  
   
   
   // Helper function to format time
@@ -683,12 +689,57 @@ export default function Home() {
     }
   };
 
+  // Universal Downloader handler
+  const handleDownloadSubmit = async (e) => {
+    e.preventDefault();
+    setDownloadError("");
+    setDownloadResult(null);
+
+    if (!downloadUrl.trim()) {
+      setDownloadError("Please enter a video URL");
+      return;
+    }
+
+    setDownloadLoading(true);
+
+    try {
+      const response = await fetch('/api/youtube-download', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ url: downloadUrl.trim() }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Download failed');
+      }
+
+      // Directly trigger download
+      const link = document.createElement('a');
+      link.href = data.video.downloadUrl;
+      link.download = data.video.filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      setDownloadUrl(''); // Clear the input after successful download
+    } catch (err) {
+      setDownloadError(err.message);
+    } finally {
+      setDownloadLoading(false);
+    }
+  };
+
 
 
   const allServices = [
     { id: 'subtitles', name: 'SRT Generation', icon: '◈', description: 'Generate SRT subtitle files from video' },
     { id: 'transcript', name: 'Transcript Generation', icon: '◊', description: 'Generate clean text transcripts from video' },
     { id: 'thumbnails', name: 'Thumbnail Generator', icon: '◉', description: 'Generate thumbnails in multiple aspect ratios' },
+    { id: 'downloader', name: 'Link Downloader', icon: '⬇', description: 'Download videos from YouTube, TikTok, Instagram, X, and more' },
   ];
 
   // Filter services based on search query
@@ -1832,6 +1883,54 @@ export default function Home() {
                 </div>
               </div>
             )}
+
+            {activeService === 'downloader' && (
+              <div className="service-content">
+                <div className="service-header">
+                  <h2>Link Downloader</h2>
+                  <p>Download videos from YouTube, TikTok, Instagram, X (Twitter), and more platforms in lossless quality</p>
+                </div>
+                
+                <div className="form-container">
+                  <form onSubmit={handleDownloadSubmit} className="video-form">
+                    <div className="form-group">
+                      <label htmlFor="download-url">Video URL</label>
+                      <input
+                        id="download-url"
+                        type="url"
+                        value={downloadUrl}
+                        onChange={(e) => setDownloadUrl(e.target.value)}
+                        placeholder="Paste video URL here (YouTube, TikTok, Instagram, X, etc.)"
+                        className="time-input"
+                        required
+                      />
+                    </div>
+
+                    {downloadError && (
+                      <div className="error-message">
+                        <span className="error-icon">⚠️</span>
+                        {downloadError}
+                      </div>
+                    )}
+
+                    <button 
+                      type="submit" 
+                      disabled={downloadLoading || !downloadUrl.trim()}
+                      className="submit-button"
+                    >
+                      {downloadLoading ? (
+                        <>
+                          <span className="spinner"></span>
+                          Downloading...
+                        </>
+                      ) : (
+                        'Download Video'
+                      )}
+                    </button>
+                  </form>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -2739,6 +2838,7 @@ export default function Home() {
         .download-button:active {
           transform: translateY(1px);
         }
+
 
         /* File List Styles */
         .file-list {
