@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import Head from "next/head";
 import { useRouter } from "next/router";
 import { AuthProvider, useAuth } from "../contexts/AuthContext";
+import { auth } from "../lib/firebase";
 
 function AuthContent() {
   const router = useRouter();
@@ -11,15 +12,12 @@ function AuthContent() {
     signup, 
     login, 
     signInWithGoogle, 
-    signInWithPhone,
-    verifyPhoneNumber,
     completeMfaSignIn,
     resetPassword 
   } = useAuth();
   
   const [isLogin, setIsLogin] = useState(true);
   const [showMfa, setShowMfa] = useState(false);
-  const [showPhoneVerification, setShowPhoneVerification] = useState(false);
   const [formData, setFormData] = useState({
     email: "",
     password: "",
@@ -31,6 +29,48 @@ function AuthContent() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // Convert Firebase errors to user-friendly messages
+  const getFriendlyErrorMessage = (error) => {
+    if (!error) return "Something went wrong. Please try again.";
+    
+    const errorMessage = error.message || error.toString();
+    
+    // Firebase auth error codes to friendly messages
+    if (errorMessage.includes('auth/invalid-credential')) {
+      return "No account found with these credentials. Please check your email and password or create a new account.";
+    }
+    if (errorMessage.includes('auth/user-not-found')) {
+      return "No account found with this email address. Please sign up or check your email.";
+    }
+    if (errorMessage.includes('auth/wrong-password')) {
+      return "Incorrect password. Please try again or reset your password.";
+    }
+    if (errorMessage.includes('auth/email-already-in-use')) {
+      return "An account with this email already exists. Please sign in instead.";
+    }
+    if (errorMessage.includes('auth/weak-password')) {
+      return "Password is too weak. Please choose a stronger password with at least 6 characters.";
+    }
+    if (errorMessage.includes('auth/invalid-email')) {
+      return "Please enter a valid email address.";
+    }
+    if (errorMessage.includes('auth/too-many-requests')) {
+      return "Too many failed attempts. Please wait a moment and try again.";
+    }
+    if (errorMessage.includes('auth/network-request-failed')) {
+      return "Network error. Please check your connection and try again.";
+    }
+    if (errorMessage.includes('auth/invalid-verification-code')) {
+      return "Invalid verification code. Please check the code and try again.";
+    }
+    if (errorMessage.includes('auth/code-expired')) {
+      return "Verification code has expired. Please request a new one.";
+    }
+    
+    // Generic fallback - remove Firebase references
+    return errorMessage.replace(/Firebase:/g, '').replace(/auth\//g, '').replace(/\(/g, '').replace(/\)/g, '') || "Something went wrong. Please try again.";
+  };
   const [recaptchaVerifier, setRecaptchaVerifier] = useState(null);
   const [verificationId, setVerificationId] = useState("");
 
@@ -56,24 +96,23 @@ function AuthContent() {
     return (
       <div className="auth-container">
         <Head>
-          <title>Firebase Configuration Error - VideoCraft</title>
+          <title>Service Unavailable - VideoCraft</title>
         </Head>
         <div className="auth-card">
           <div className="auth-header">
-            <h1>Configuration Error</h1>
-            <p>Firebase authentication is not properly configured</p>
+            <h1>Service Temporarily Unavailable</h1>
+            <p>We're experiencing technical difficulties. Please try again later.</p>
           </div>
           <div className="error-message">
-            <strong>Error:</strong> {authError}
+            <strong>Issue:</strong> Authentication service is currently unavailable
           </div>
           <div style={{ marginTop: '20px', padding: '15px', backgroundColor: '#f8f9fa', borderRadius: '8px' }}>
-            <h3>To fix this:</h3>
-            <ol style={{ textAlign: 'left', margin: '10px 0' }}>
-              <li>Make sure your <code>.env.local</code> file exists with Firebase configuration</li>
-              <li>Enable Authentication in Firebase Console</li>
-              <li>Enable Storage in Firebase Console</li>
-              <li>Restart your development server</li>
-            </ol>
+            <h3>What you can do:</h3>
+            <ul style={{ textAlign: 'left', margin: '10px 0' }}>
+              <li>Try refreshing the page</li>
+              <li>Check your internet connection</li>
+              <li>Contact support if the issue persists</li>
+            </ul>
           </div>
         </div>
       </div>
@@ -118,13 +157,13 @@ function AuthContent() {
           setTimeout(() => router.push('/'), 1000);
         }
       } else {
-        await signup(formData.email, formData.password, formData.name);
-        setSuccess("Account created successfully! Please check your email to verify your account.");
-        setIsLogin(true);
-        setFormData({ email: "", password: "", confirmPassword: "", name: "", phoneNumber: "", verificationCode: "" });
+        // Sign up
+        const result = await signup(formData.email, formData.password, formData.name);
+        setSuccess("Account created successfully!");
+        setTimeout(() => router.push('/app'), 2000);
       }
     } catch (err) {
-      setError(err.message || "Authentication failed. Please try again.");
+      setError(getFriendlyErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -135,27 +174,15 @@ function AuthContent() {
       setLoading(true);
       await signInWithGoogle();
       setSuccess("Login successful!");
-      setTimeout(() => router.push('/'), 1000);
+      setTimeout(() => router.push('/app'), 1000);
     } catch (err) {
-      setError(err.message || "Google sign-in failed. Please try again.");
+      setError(getFriendlyErrorMessage(err));
     } finally {
       setLoading(false);
     }
   };
 
-  const handlePhoneVerification = async () => {
-    try {
-      setLoading(true);
-      const verificationId = await signInWithPhone(formData.phoneNumber, recaptchaVerifier);
-      setVerificationId(verificationId);
-      setShowPhoneVerification(true);
-      setSuccess("Verification code sent to your phone");
-    } catch (err) {
-      setError(err.message || "Failed to send verification code");
-    } finally {
-      setLoading(false);
-    }
-  };
+
 
   const handleVerifyCode = async () => {
     try {
@@ -164,11 +191,13 @@ function AuthContent() {
       setSuccess("2FA verification successful!");
       setTimeout(() => router.push('/'), 1000);
     } catch (err) {
-      setError(err.message || "Invalid verification code");
+      setError(getFriendlyErrorMessage(err));
     } finally {
       setLoading(false);
     }
   };
+
+
 
   const handleForgotPassword = async () => {
     if (!formData.email) {
@@ -181,7 +210,7 @@ function AuthContent() {
       await resetPassword(formData.email);
       setSuccess("Password reset email sent! Check your inbox.");
     } catch (err) {
-      setError(err.message || "Failed to send reset email");
+      setError(getFriendlyErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -199,7 +228,7 @@ function AuthContent() {
             <p>Enter your phone number to receive a verification code</p>
           </div>
           
-          <form onSubmit={(e) => { e.preventDefault(); handlePhoneVerification(); }} className="auth-form">
+          <form onSubmit={(e) => { e.preventDefault(); }} className="auth-form">
             <div className="form-group">
               <label htmlFor="phoneNumber">Phone Number</label>
               <input
@@ -227,44 +256,7 @@ function AuthContent() {
     );
   }
 
-  if (showPhoneVerification) {
-    return (
-      <div className="auth-container">
-        <Head>
-          <title>Verify Phone Number - VideoCraft</title>
-        </Head>
-        <div className="auth-card">
-          <div className="auth-header">
-            <h1>Verify Phone Number</h1>
-            <p>Enter the 6-digit code sent to your phone</p>
-          </div>
-          
-          <form onSubmit={(e) => { e.preventDefault(); handleVerifyCode(); }} className="auth-form">
-            <div className="form-group">
-              <label htmlFor="verificationCode">Verification Code</label>
-              <input
-                type="text"
-                id="verificationCode"
-                name="verificationCode"
-                value={formData.verificationCode}
-                onChange={handleChange}
-                required
-                placeholder="123456"
-                maxLength="6"
-              />
-            </div>
-            
-            {error && <div className="error-message">{error}</div>}
-            {success && <div className="success-message">{success}</div>}
-            
-            <button type="submit" className="auth-button" disabled={loading}>
-              {loading ? "Verifying..." : "Verify Code"}
-            </button>
-          </form>
-        </div>
-      </div>
-    );
-  }
+
 
   return (
     <div className="auth-container">
@@ -284,10 +276,10 @@ function AuthContent() {
 
         <form onSubmit={handleSubmit} className="auth-form">
           {!isLogin && (
-              <div className="form-group">
+            <div className="form-group">
               <label htmlFor="name">Full Name</label>
-                <input
-                  type="text"
+              <input
+                type="text"
                 id="name"
                 name="name"
                 value={formData.name}
@@ -296,6 +288,7 @@ function AuthContent() {
               />
             </div>
           )}
+
 
           <div className="form-group">
             <label htmlFor="email">Email</label>

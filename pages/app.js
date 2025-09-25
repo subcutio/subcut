@@ -7,6 +7,13 @@ import { useAuth } from "../contexts/AuthContext";
 export default function Home() {
   const router = useRouter();
   const { currentUser, userProfile, logout } = useAuth();
+
+  // Redirect to auth if not logged in
+  useEffect(() => {
+    if (!currentUser) {
+      router.push('/auth');
+    }
+  }, [currentUser, router]);
   
   // Service selection state
   const [activeService, setActiveService] = useState('subtitles');
@@ -65,6 +72,8 @@ export default function Home() {
   // Video ref for thumbnail preview
   const thumbnailVideoRef = useRef(null);
   
+  
+  
   // Helper function to format time
   const formatTime = (seconds) => {
     if (!seconds || seconds < 0) return '0:00';
@@ -78,6 +87,7 @@ export default function Home() {
       return `${minutes}:${secs.toString().padStart(2, '0')}`;
     }
   };
+
   
   // Handle video scrubber
   const handleScrubberChange = (e) => {
@@ -194,30 +204,6 @@ export default function Home() {
     }
   };
 
-  // Image-specific drag handlers
-  const handleImageDragOver = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-  };
-
-  const handleImageDragEnter = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-  };
-
-  const handleImageDragLeave = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-  };
-
-  const handleImageDrop = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const files = e.dataTransfer.files;
-    if (files.length > 0) {
-      processFile(files[0]);
-    }
-  };
 
   const togglePlatform = (platform) => {
     setSelectedPlatforms(prev => 
@@ -310,10 +296,10 @@ export default function Home() {
 
 
 
+
   const processFile = (selectedFile) => {
     if (selectedFile) {
       const isVideo = selectedFile.type.startsWith('video/');
-      const isImage = selectedFile.type.startsWith('image/');
       
       if (isVideo) {
         // Validate video file type
@@ -335,29 +321,9 @@ export default function Home() {
         setError("");
         
         
-      } else if (isImage) {
-        // Validate image file type
-        const allowedImageTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
-        if (!allowedImageTypes.includes(selectedFile.type)) {
-          setError("Please select a valid image file (JPEG, PNG, GIF, or WebP)");
-          setImageFile(null);
-          return;
-        }
-
-        // Validate image file size (50MB limit)
-        const maxSize = 50 * 1024 * 1024; // 50MB in bytes
-        if (selectedFile.size > maxSize) {
-          setError("Image file size must be less than 50MB");
-          setImageFile(null);
-          return;
-        }
-
-        setImageFile(selectedFile);
-        setError("");
-        
       } else {
-        setError("Please select a valid video or image file");
-        return;
+        setError("Please select a valid video file");
+        setFile(null);
       }
     }
   };
@@ -516,8 +482,8 @@ export default function Home() {
     setError("");
     setSuccess("");
 
-    if (!file && !imageFile) {
-      setError("Please select at least a video file or an image file");
+    if (!file) {
+      setError("Please select a video file");
       return;
     }
 
@@ -534,9 +500,6 @@ export default function Home() {
       if (file) {
         formData.append("file", file);
       }
-      if (imageFile) {
-        formData.append("image", imageFile);
-      }
       
       formData.append("language", language);
       formData.append("captionStyle", captionStyle);
@@ -549,8 +512,6 @@ export default function Home() {
       console.log("Sending caption request with:", { 
         fileName: file?.name, 
         fileSize: file?.size,
-        imageName: imageFile?.name,
-        imageSize: imageFile?.size,
         language: language
       });
 
@@ -723,6 +684,7 @@ export default function Home() {
   };
 
 
+
   const allServices = [
     { id: 'subtitles', name: 'SRT Generation', icon: '◈', description: 'Generate SRT subtitle files from video' },
     { id: 'transcript', name: 'Transcript Generation', icon: '◊', description: 'Generate clean text transcripts from video' },
@@ -738,7 +700,7 @@ export default function Home() {
   return (
     <>
       <Head>
-        <title>Vibbly</title>
+        <title>VideoCraft - Dashboard</title>
         <meta name="description" content="Professional video editing tools - trimming and subtitle generation" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </Head>
@@ -874,9 +836,9 @@ export default function Home() {
                   </div>
                   
                   <div className="time-inputs">
-                    <div className="form-group">
+              <div className="form-group">
                       <label htmlFor={`start-time-${cut.id}`}>Start Time</label>
-                      <input
+                <input
                         id={`start-time-${cut.id}`}
                         type="text"
                         placeholder="1:30 or 00:01:30"
@@ -885,7 +847,7 @@ export default function Home() {
                         className="time-input"
                       />
                       <small>Format: MM:SS or HH:MM:SS</small>
-                    </div>
+              </div>
 
                     <div className="form-group">
                       <label htmlFor={`end-time-${cut.id}`}>End Time</label>
@@ -918,8 +880,8 @@ export default function Home() {
               </div>
             )}
 
-            <button 
-              type="submit" 
+              <button 
+                type="submit"
               disabled={loading || !file || cuts.every(cut => !cut.startTime || !cut.endTime)}
               className="submit-button"
             >
@@ -933,8 +895,8 @@ export default function Home() {
                   {cuts.length === 1 ? 'Cut Selection' : `Cut ${cuts.length} Selections`}
                 </>
               )}
-            </button>
-          </form>
+              </button>
+            </form>
 
           <div className="info-section">
             <h3>How to use:</h3>
@@ -985,28 +947,19 @@ export default function Home() {
                           <input
                             id="caption-file-input"
                             type="file"
-                            accept="video/mp4,video/mov,video/avi,image/jpeg,image/jpg,image/png,image/gif,image/webp"
+                            accept="video/mp4,video/mov,video/avi"
                             onChange={handleFileChange}
                             className="file-input"
                           />
                           <div className="file-input-display">
-                            {file || imageFile ? (
+                            {file ? (
                               <div className="file-selected">
                                 <div className="file-list">
-                                  {file && (
-                                    <div className="file-item">
-                                      <span className="file-icon">🎬</span>
-                                      <span className="file-name">{file.name}</span>
-                                      <span className="file-size">({(file.size / (1024 * 1024)).toFixed(1)} MB)</span>
-                                    </div>
-                                  )}
-                                  {imageFile && (
-                                    <div className="file-item">
-                                      <span className="file-icon">🖼️</span>
-                                      <span className="file-name">{imageFile.name}</span>
-                                      <span className="file-size">({(imageFile.size / (1024 * 1024)).toFixed(1)} MB)</span>
-                                    </div>
-                                  )}
+                                  <div className="file-item">
+                                    <span className="file-icon">🎬</span>
+                                    <span className="file-name">{file.name}</span>
+                                    <span className="file-size">({(file.size / (1024 * 1024)).toFixed(1)} MB)</span>
+                                  </div>
                                 </div>
                                 <div className="file-actions">
                                   <button 
@@ -1019,7 +972,7 @@ export default function Home() {
                                     className="clear-files-btn"
                                   >
                                     Clear All
-                                  </button>
+              </button>
                                 </div>
                               </div>
                             ) : (
@@ -1291,7 +1244,7 @@ export default function Home() {
 
               <button 
                 type="submit"
-                      disabled={loading || (!file && !imageFile)}
+                      disabled={loading || !file}
                       className="submit-button"
               >
                       {loading ? "Generating Captions..." : "Generate Social Captions"}
@@ -1364,127 +1317,14 @@ export default function Home() {
                           className="download-button"
                         >
                           Download as Text
-                        </button>
-                      </div>
+              </button>
+            </div>
                     </div>
                   </div>
                 )}
               </div>
             )}
 
-            {activeService === 'resizer' && (
-              <div className="service-content">
-                <div className="service-header">
-                  <h2>Video Resizer</h2>
-                  <p>Resize videos for different platforms and aspect ratios</p>
-                </div>
-                
-                <div className="form-container">
-                  <form onSubmit={handleResizerSubmit} className="video-form">
-                    <div className="form-group">
-                      <label htmlFor="resizer-file-input" className="file-label">
-                        <div className="file-input-wrapper">
-                          <input
-                            id="resizer-file-input"
-                            type="file"
-                            accept="video/mp4,video/mov,video/avi"
-                            onChange={(e) => processResizerFile(e.target.files[0])}
-                            className="file-input"
-                          />
-                          <div className="file-input-display">
-                            {resizerFile ? (
-                              <div className="file-selected">
-                                <div className="file-list">
-                                  <div className="file-item">
-                                    <span className="file-icon">🎬</span>
-                                    <span className="file-name">{resizerFile.name}</span>
-                                    <span className="file-size">({(resizerFile.size / (1024 * 1024)).toFixed(1)} MB)</span>
-                                  </div>
-                                </div>
-                                <div className="file-actions">
-                                  <button 
-                                    type="button" 
-                                    onClick={() => {
-                                      setResizerFile(null);
-                                      document.getElementById('resizer-file-input').value = '';
-                                    }}
-                                    className="clear-files-btn"
-                                  >
-                                    Clear
-              </button>
-                                </div>
-                              </div>
-                            ) : (
-                              <div className="file-placeholder">
-                                <span className="upload-icon">📁</span>
-                                <span>Choose a video file</span>
-                                <span className="file-hint">Supports .mp4, .mov, .avi</span>
-                                <span className="file-hint">Max: 10GB</span>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </label>
-                    </div>
-
-                    <div className="form-group">
-                      <label htmlFor="aspect-ratio-select">Target Aspect Ratio</label>
-                      <select
-                        id="aspect-ratio-select"
-                        value={aspectRatio}
-                        onChange={(e) => setAspectRatio(e.target.value)}
-                        className="time-input"
-                      >
-                        <option value="16:9">16:9 (YouTube, TV)</option>
-                        <option value="9:16">9:16 (TikTok, Instagram Stories)</option>
-                        <option value="1:1">1:1 (Instagram Posts)</option>
-                        <option value="4:3">4:3 (Traditional TV)</option>
-                        <option value="21:9">21:9 (Ultrawide)</option>
-                      </select>
-                      <span className="input-hint">Choose the target aspect ratio for your video</span>
-                    </div>
-
-                    <div className="form-group">
-                      <label htmlFor="crop-method-select">Crop Method</label>
-                      <select
-                        id="crop-method-select"
-                        value={cropMethod}
-                        onChange={(e) => setCropMethod(e.target.value)}
-                        className="time-input"
-                      >
-                        <option value="center">Center Crop</option>
-                        <option value="left">Left Side</option>
-                        <option value="right">Right Side</option>
-                        <option value="smart">Smart Center</option>
-                      </select>
-                      <span className="input-hint">Choose how to crop the video to fit the new aspect ratio</span>
-                    </div>
-
-                    {error && (
-                      <div className="error-message">
-                        <span className="error-icon">⚠️</span>
-                        {error}
-                      </div>
-                    )}
-
-                    {success && (
-                      <div className="success-message">
-                        <span className="success-icon">✅</span>
-                        {success}
-                      </div>
-                    )}
-
-                    <button 
-                      type="submit" 
-                      className="submit-button"
-                      disabled={loading || !resizerFile}
-                    >
-                      {loading ? "Resizing..." : "Resize Video"}
-              </button>
-                  </form>
-            </div>
-              </div>
-            )}
 
             {activeService === 'youtube' && (
               <div className="service-content">
@@ -1542,7 +1382,7 @@ export default function Home() {
                       ) : (
                         '📥 Download Video'
                       )}
-                    </button>
+              </button>
                   </form>
                 </div>
 
@@ -1722,12 +1562,13 @@ export default function Home() {
                       ) : (
                         `Generate Thumbnail${selectedTimestamp ? ` (${formatTime(selectedTimestamp)})` : ''}`
                       )}
-                    </button>
+              </button>
                   </form>
-                </div>
+            </div>
 
               </div>
             )}
+
 
             {activeService === 'transcript' && (
               <div className="service-content">
@@ -2658,7 +2499,7 @@ export default function Home() {
         }
 
         .file-input-display {
-          border: 2px dashed rgba(255, 255, 255, 0.2);
+          border: 2px dashed #333333;
           border-radius: 12px;
           padding: 3rem 2rem;
           text-align: center;
@@ -3487,6 +3328,254 @@ export default function Home() {
           transform: none;
         }
 
+        .download-image-button {
+          background: #3b82f6;
+          color: white;
+          border: none;
+          padding: 1rem 2rem;
+          border-radius: 12px;
+          font-size: 0.875rem;
+          font-weight: 600;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.75rem;
+          box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3);
+        }
+
+        .download-image-button:hover {
+          background: #2563eb;
+        }
+
+        .ai-enhance-button {
+          background: linear-gradient(135deg, #10b981, #059669);
+          color: white;
+          border: none;
+          padding: 1rem 2rem;
+          border-radius: 12px;
+          font-size: 0.875rem;
+          font-weight: 600;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.75rem;
+          box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3);
+          position: relative;
+          overflow: hidden;
+        }
+
+        .ai-enhance-button:hover:not(:disabled) {
+          background: linear-gradient(135deg, #059669, #047857);
+          transform: translateY(-2px);
+          box-shadow: 0 8px 25px rgba(16, 185, 129, 0.4);
+        }
+
+        .ai-enhance-button:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
+          transform: none;
+        }
+
+        .enhancement-buttons {
+          display: flex;
+          gap: 1rem;
+          margin-top: 1rem;
+        }
+
+        .ai-enhancement-settings {
+          margin-top: 1rem;
+          padding: 1rem;
+          background: transparent;
+          border: 1px solid #333333;
+          border-radius: 12px;
+        }
+
+        .ai-enhancement-settings h4 {
+          margin: 0 0 1rem 0;
+          color: #ffffff;
+          font-size: 1.125rem;
+          font-weight: 600;
+        }
+
+        .ai-controls-grid {
+          display: grid;
+          grid-template-columns: 1fr 1fr 1fr;
+          gap: 1rem;
+          margin-bottom: 1rem;
+        }
+
+        .ai-model-select {
+          width: 100%;
+          padding: 0.5rem;
+          border: 1px solid #333333;
+          border-radius: 8px;
+          background: #1a1a1a;
+          color: #ffffff;
+          font-size: 0.875rem;
+        }
+
+        .ai-model-select:focus {
+          outline: none;
+          border-color: #3b82f6;
+        }
+
+        .ai-model-select option {
+          background: #1a1a1a;
+          color: #ffffff;
+        }
+
+        .features-showcase {
+          margin: 2rem 0;
+          padding: 1.5rem;
+          background: transparent;
+          border: 1px solid #333333;
+          border-radius: 12px;
+        }
+
+        .features-showcase h3 {
+          margin: 0 0 1.5rem 0;
+          color: #ffffff;
+          font-size: 1.5rem;
+          font-weight: 600;
+          text-align: center;
+        }
+
+        .features-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+          gap: 1rem;
+        }
+
+        .feature-card {
+          padding: 1rem;
+          background: rgba(26, 26, 26, 0.6);
+          border: 1px solid #333333;
+          border-radius: 8px;
+          transition: all 0.3s ease;
+        }
+
+        .feature-card:hover {
+          border-color: #3b82f6;
+          transform: translateY(-2px);
+        }
+
+        .feature-card h4 {
+          margin: 0 0 0.5rem 0;
+          color: #ffffff;
+          font-size: 1rem;
+          font-weight: 600;
+        }
+
+        .feature-card p {
+          margin: 0;
+          color: #cccccc;
+          font-size: 0.875rem;
+          line-height: 1.4;
+        }
+
+        .preview-note {
+          margin: 1rem 0 0 0;
+          color: #888888;
+          font-size: 0.875rem;
+          text-align: center;
+          font-style: italic;
+        }
+
+        .scale-options {
+          display: flex;
+          gap: 0.5rem;
+          margin-top: 0.5rem;
+        }
+
+        .scale-btn {
+          padding: 0.25rem 0.75rem;
+          border: 1px solid #333333;
+          border-radius: 6px;
+          background: transparent;
+          color: #cccccc;
+          font-size: 0.75rem;
+          font-weight: 600;
+          cursor: pointer;
+          transition: all 0.3s ease;
+        }
+
+        .scale-btn:hover {
+          border-color: #3b82f6;
+          color: #3b82f6;
+        }
+
+        .scale-btn.active {
+          background: #3b82f6;
+          border-color: #3b82f6;
+          color: #ffffff;
+        }
+
+        .feature-description {
+          margin: 0.5rem 0 0 0;
+          color: #888888;
+          font-size: 0.75rem;
+          font-style: italic;
+        }
+
+        .ai-badge {
+          background: rgba(16, 185, 129, 0.2);
+          color: #10b981;
+          padding: 0.25rem 0.5rem;
+          border-radius: 4px;
+          font-size: 0.75rem;
+          font-weight: 600;
+          margin-left: 0.5rem;
+        }
+
+        .ai-setup-notice {
+          background: rgba(59, 130, 246, 0.1);
+          border: 1px solid rgba(59, 130, 246, 0.3);
+          border-radius: 8px;
+          padding: 1rem;
+          margin-top: 1rem;
+          font-size: 0.875rem;
+          line-height: 1.5;
+        }
+
+        .ai-setup-notice p {
+          margin: 0.5rem 0;
+          color: #e5e7eb;
+        }
+
+        .ai-setup-notice code {
+          background: rgba(0, 0, 0, 0.3);
+          padding: 0.25rem 0.5rem;
+          border-radius: 4px;
+          font-family: 'Monaco', 'Menlo', monospace;
+          font-size: 0.8rem;
+          color: #10b981;
+        }
+
+        .ai-setup-notice em {
+          color: #10b981;
+          font-style: normal;
+          font-weight: 500;
+        }
+
+        .ai-feature-notice {
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          margin-top: 0.5rem;
+          padding: 0.5rem;
+          background: rgba(59, 130, 246, 0.1);
+          border: 1px solid rgba(59, 130, 246, 0.3);
+          border-radius: 6px;
+          color: #3b82f6;
+          font-size: 0.75rem;
+        }
+
+        .notice-icon {
+          font-size: 0.875rem;
+        }
+
         .spinner {
           width: 20px;
           height: 20px;
@@ -4120,7 +4209,7 @@ export default function Home() {
           margin-top: 1.5rem;
           padding: 1.5rem;
           background: transparent;
-          border: 1px solid #e2e8f0;
+          border: 1px solid #333333;
           border-radius: 12px;
         }
 
@@ -4432,6 +4521,174 @@ export default function Home() {
 
           .timestamp-list {
             flex-direction: column;
+          }
+        }
+
+        /* Image Enhancer Styles */
+        .image-preview-section {
+          margin-top: 2rem;
+          padding: 1.5rem;
+          background: transparent;
+          border: 1px solid #333333;
+          border-radius: 12px;
+        }
+
+        .image-preview-section h4 {
+          margin: 0 0 1rem 0;
+          color: #ffffff;
+          font-size: 1.125rem;
+          font-weight: 600;
+        }
+
+        .preview-container {
+          text-align: center;
+        }
+
+        .main-preview-image {
+            max-width: 100%;
+          max-height: 400px;
+          border-radius: 8px;
+          border: 1px solid #333333;
+        }
+
+        .enhancement-controls {
+          margin-top: 1rem;
+          padding: 1rem;
+          background: transparent;
+          border: 1px solid #333333;
+          border-radius: 12px;
+        }
+
+        .enhancement-controls h4 {
+          margin: 0 0 1rem 0;
+          color: #ffffff;
+          font-size: 1.125rem;
+          font-weight: 600;
+        }
+
+        .controls-grid {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 1rem;
+          margin-bottom: 1rem;
+        }
+
+        .control-group {
+          margin-bottom: 0.75rem;
+        }
+
+        .control-group label {
+          display: block;
+          margin-bottom: 0.25rem;
+          color: #ffffff;
+          font-size: 0.75rem;
+          font-weight: 500;
+        }
+
+        .enhancement-slider {
+          width: 100%;
+          height: 6px;
+          border-radius: 3px;
+          background: #333333;
+          outline: none;
+          -webkit-appearance: none;
+        }
+
+        .enhancement-slider::-webkit-slider-thumb {
+          -webkit-appearance: none;
+          appearance: none;
+          width: 20px;
+          height: 20px;
+          border-radius: 50%;
+          background: #3b82f6;
+          cursor: pointer;
+          border: 2px solid #ffffff;
+        }
+
+        .enhancement-slider::-moz-range-thumb {
+          width: 20px;
+          height: 20px;
+          border-radius: 50%;
+          background: #3b82f6;
+          cursor: pointer;
+          border: 2px solid #ffffff;
+        }
+
+        .image-comparison {
+          margin-top: 2rem;
+          padding: 1.5rem;
+          background: transparent;
+          border: 1px solid #333333;
+          border-radius: 12px;
+        }
+
+        .image-comparison h4 {
+          margin: 0 0 1.5rem 0;
+          color: #ffffff;
+          font-size: 1.125rem;
+          font-weight: 600;
+        }
+
+        .comparison-container {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 1.5rem;
+          margin-bottom: 1.5rem;
+        }
+
+        .image-preview {
+          text-align: center;
+        }
+
+        .image-preview h5 {
+          margin: 0 0 1rem 0;
+          color: #ffffff;
+          font-size: 1rem;
+          font-weight: 500;
+        }
+
+        .preview-image {
+          max-width: 100%;
+          max-height: 300px;
+          border-radius: 8px;
+          border: 1px solid #333333;
+        }
+
+        @media (max-width: 768px) {
+          .comparison-container {
+            grid-template-columns: 1fr;
+            gap: 1rem;
+          }
+
+          .controls-grid {
+            grid-template-columns: 1fr;
+            gap: 0.75rem;
+          }
+
+          .enhancement-controls,
+          .image-comparison,
+          .image-preview-section {
+            padding: 1rem;
+          }
+
+          .main-preview-image {
+            max-height: 300px;
+          }
+
+          .ai-controls-grid {
+            grid-template-columns: 1fr;
+          }
+
+          .enhancement-buttons {
+            flex-direction: column;
+          }
+
+          .features-grid {
+            grid-template-columns: 1fr;
+          }
+
+          .scale-options {
+            justify-content: center;
           }
         }
       `}</style>

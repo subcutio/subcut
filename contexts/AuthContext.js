@@ -4,8 +4,8 @@ import {
   createUserWithEmailAndPassword, 
   signOut, 
   onAuthStateChanged,
-  sendEmailVerification,
   sendPasswordResetEmail,
+  sendEmailVerification,
   updateProfile,
   GoogleAuthProvider,
   signInWithPopup,
@@ -39,19 +39,21 @@ export function AuthProvider({ children }) {
       // Update profile with display name
       await updateProfile(result.user, { displayName });
       
-      // Create user profile in Firestore
-      await createOrUpdateUserProfile(result.user, {
-        displayName,
-        email,
-        preferences: {
-          language: 'en',
-          theme: 'dark',
-          notifications: true
-        }
-      });
-      
-      // Send email verification
-      await sendEmailVerification(result.user);
+      // Try to create user profile in Firestore (optional - don't fail signup if this fails)
+      try {
+        await createOrUpdateUserProfile(result.user, {
+          displayName,
+          email,
+          preferences: {
+            language: 'en',
+            theme: 'dark',
+            notifications: true
+          }
+        });
+      } catch (profileError) {
+        console.warn('Could not create user profile (offline or network issue):', profileError);
+        // Don't throw - allow signup to continue
+      }
       
       return result;
     } catch (error) {
@@ -64,8 +66,13 @@ export function AuthProvider({ children }) {
     try {
       const result = await signInWithEmailAndPassword(auth, email, password);
       
-      // Update user profile with last login
-      await createOrUpdateUserProfile(result.user);
+      // Try to update user profile with last login (optional)
+      try {
+        await createOrUpdateUserProfile(result.user);
+      } catch (profileError) {
+        console.warn('Could not update user profile (offline or network issue):', profileError);
+        // Don't throw - allow login to continue
+      }
       
       // Check if user has MFA enabled
       if (result.user.multiFactor.enrolledFactors.length > 0) {
@@ -85,8 +92,13 @@ export function AuthProvider({ children }) {
       const provider = new GoogleAuthProvider();
       const result = await signInWithPopup(auth, provider);
       
-      // Create or update user profile
-      await createOrUpdateUserProfile(result.user);
+      // Try to create or update user profile (optional)
+      try {
+        await createOrUpdateUserProfile(result.user);
+      } catch (profileError) {
+        console.warn('Could not update user profile (offline or network issue):', profileError);
+        // Don't throw - allow login to continue
+      }
       
       return result;
     } catch (error) {
@@ -140,6 +152,19 @@ export function AuthProvider({ children }) {
     return sendPasswordResetEmail(auth, email);
   }
 
+  // Resend email verification
+  async function resendEmailVerification() {
+    try {
+      if (currentUser) {
+        await sendEmailVerification(currentUser);
+      } else {
+        throw new Error('No user found');
+      }
+    } catch (error) {
+      throw error;
+    }
+  }
+
   // Update user profile
   async function updateUserProfile(updates) {
     if (currentUser) {
@@ -150,19 +175,24 @@ export function AuthProvider({ children }) {
   // Set up auth state listener
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      console.log('Auth state changed:', user ? 'User logged in' : 'User logged out');
+      console.log('Auth state changed:', user ? `User logged in: ${user.email}` : 'User logged out');
       setCurrentUser(user);
       setLoading(false); // Set loading to false immediately
       setAuthError(null);
       
       if (user) {
-        // Load user profile data in the background
+        // Load user profile data in the background (optional)
         try {
           const profile = await getUserProfile(user.uid);
           setUserProfile(profile);
         } catch (error) {
-          console.error('Error loading user profile:', error);
-          setUserProfile(null);
+          console.warn('Could not load user profile (offline or network issue):', error);
+          // Set a basic profile with user data from auth
+          setUserProfile({
+            displayName: user.displayName,
+            email: user.email,
+            photoURL: user.photoURL
+          });
         }
       } else {
         setUserProfile(null);

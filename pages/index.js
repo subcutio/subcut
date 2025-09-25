@@ -260,7 +260,7 @@ export default function Landing() {
         }
 
         .main-heading {
-          font-size: 2.5rem;
+          font-size: 2rem;
           font-weight: 700;
           color: #ffffff;
           line-height: 1.2;
