@@ -67,3 +67,6 @@ jspm_packages/
 .yarn-integrity
 .vercel
 uploads/
+node_modules/
+.vercel/
+uploads/
