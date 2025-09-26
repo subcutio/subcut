@@ -96,7 +96,7 @@ function AuthContent() {
     return (
       <div className="auth-container">
         <Head>
-          <title>Service Unavailable - VideoCraft</title>
+          <title>Service Unavailable - SubCut</title>
         </Head>
         <div className="auth-card">
           <div className="auth-header">
@@ -220,7 +220,7 @@ function AuthContent() {
     return (
       <div className="auth-container">
         <Head>
-          <title>2FA Verification - VideoCraft</title>
+          <title>SubCut - 2FA Verification</title>
         </Head>
         <div className="auth-card">
           <div className="auth-header">
@@ -261,7 +261,7 @@ function AuthContent() {
   return (
     <div className="auth-container">
         <Head>
-          <title>VideoCraft Authentication</title>
+          <title>SubCut - Authentication</title>
           <meta name="description" content="Sign in or create an account" />
         </Head>
 
@@ -269,7 +269,7 @@ function AuthContent() {
         <div className="auth-header">
           <div className="logo">
             <div className="logo-icon">✦</div>
-            <span className="logo-text">VideoCraft</span>
+            <span className="logo-text">SubCut</span>
           </div>
           <p>Sign in to your account or create a new one</p>
         </div>
@@ -424,9 +424,9 @@ function AuthContent() {
         }
 
         .auth-card {
-          background: #1a1a1a;
+          background: linear-gradient(180deg, #0f0519 0%, #1a0d3a 50%, #0f0519 100%);
           border-radius: 12px;
-          border: 1px solid #333333;
+          border: 1px solid #4a2c96;
           padding: 40px;
           width: 100%;
           max-width: 400px;
@@ -480,8 +480,8 @@ function AuthContent() {
         .form-group input {
           width: 100%;
           padding: 12px 16px;
-          background: #000000;
-          border: 1px solid #333333;
+          background: #1a0d3a;
+          border: 1px solid #4a2c96;
           border-radius: 8px;
           color: #ffffff;
           font-size: 16px;
@@ -491,7 +491,7 @@ function AuthContent() {
 
         .form-group input:focus {
           outline: none;
-          border-color: #555555;
+          border-color: #6b46c1;
         }
 
         .form-group input::placeholder {
@@ -588,19 +588,22 @@ function AuthContent() {
           justify-content: center;
           gap: 12px;
           padding: 12px;
-          border: 1px solid #333333;
+          border: 1px solid #4a2c96;
           border-radius: 8px;
-          background: #000000;
+          background: linear-gradient(135deg, #4a2c96, #2d1b69);
           color: #ffffff;
           font-size: 16px;
           font-weight: 500;
           cursor: pointer;
           transition: all 0.3s ease;
+          box-shadow: 0 4px 15px rgba(74, 44, 150, 0.3);
         }
 
         .social-button:hover:not(:disabled) {
-          border-color: #555555;
-          transform: translateY(-1px);
+          background: linear-gradient(135deg, #5b21b6, #3730a3);
+          border-color: #6b46c1;
+          transform: translateY(-2px);
+          box-shadow: 0 8px 25px rgba(74, 44, 150, 0.4);
         }
 
         .social-button:disabled {

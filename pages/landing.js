@@ -26,7 +26,7 @@ export default function Landing() {
   return (
     <>
       <Head>
-        <title>VideoCraft - AI-Powered Video Editing</title>
+        <title>SubCut - AI-Powered Video Editing</title>
         <meta name="description" content="Professional AI-powered video editing tools. Cut, resize, generate captions, and more - all in one powerful platform." />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </Head>
@@ -38,7 +38,7 @@ export default function Landing() {
             <div className="header-left">
               <div className="logo">
                 <div className="logo-icon">✦</div>
-                <span className="logo-text">VideoCraft</span>
+                <span className="logo-text">SubCut</span>
             </div>
             </div>
             <div className="header-right">
@@ -59,7 +59,7 @@ export default function Landing() {
             <div className="left-section">
               <div className="left-content">
                 <h1 className="main-heading">
-                  VideoCraft is an AI-powered video editing web application that transforms your content creation workflow.
+                  SubCut is an AI-powered video editing web application that transforms your content creation workflow.
               </h1>
                 <p className="sub-description">
                   It features intelligent auto-editing, smart scene detection, automated color correction, AI-generated captions, and professional-grade effects - all accessible through your browser.
@@ -70,7 +70,7 @@ export default function Landing() {
             {/* Right Section - Signup Form */}
             <div className="right-section">
               <div className="right-content">
-                <h2 className="signup-heading">Try VideoCraft for Free</h2>
+                <h2 className="signup-heading">Try SubCut for Free</h2>
                 <p className="signup-description">
                   Enter your email address to sign up and create a new organization for you and your collaborators.
                 </p>
@@ -235,7 +235,7 @@ export default function Landing() {
 
         /* Left Section */
         .left-section {
-          background: #000000;
+          background: linear-gradient(180deg, #0f0519 0%, #1a0d3a 50%, #0f0519 100%);
           display: flex;
           align-items: center;
           justify-content: center;

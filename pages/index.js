@@ -19,7 +19,7 @@ export default function Landing() {
   return (
     <>
       <Head>
-        <title>VideoCraft - AI-Powered Video Editing</title>
+        <title>SubCut - AI-Powered Video Editing</title>
         <meta name="description" content="Professional AI-powered video editing tools. Cut, resize, generate captions, and more - all in one powerful platform." />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </Head>
@@ -31,7 +31,7 @@ export default function Landing() {
             <div className="header-left">
               <div className="logo">
                 <div className="logo-icon">✦</div>
-                <span className="logo-text">VideoCraft</span>
+                <span className="logo-text">SubCut</span>
               </div>
             </div>
             <div className="header-right">
@@ -52,7 +52,7 @@ export default function Landing() {
             <div className="left-section">
               <div className="left-content">
                 <h1 className="main-heading">
-                  VideoCraft is an AI-powered video editing web application that transforms your content creation workflow.
+                  SubCut is an AI-powered video editing web application that transforms your content creation workflow.
               </h1>
                 <p className="sub-description">
                   It features intelligent auto-editing, smart scene detection, automated color correction, AI-generated captions, and professional-grade effects - all accessible through your browser.
@@ -63,7 +63,7 @@ export default function Landing() {
             {/* Right Section - Signup Form */}
             <div className="right-section">
               <div className="right-content">
-                <h2 className="signup-heading">Try VideoCraft for Free</h2>
+                <h2 className="signup-heading">Try SubCut for Free</h2>
                 <p className="signup-description">
                   Get started with AI-powered video editing tools. Create, edit, and enhance your videos with professional-grade features.
                 </p>
@@ -133,21 +133,14 @@ export default function Landing() {
           top: 0;
           left: 0;
           right: 0;
-          background: #000000;
+          background: linear-gradient(90deg, #000000 0%, #000000 50%, #1a0d3a 50%, #1a0d3a 100%);
           z-index: 1000;
           height: 60px;
           width: 100%;
         }
 
         .header::before {
-          content: '';
-          position: absolute;
-          top: 0;
-          left: 50%;
-          width: 50%;
-          height: 100%;
-          background: #1a1a1a;
-          z-index: -1;
+          display: none;
         }
 
         @media (max-width: 768px) {
@@ -278,11 +271,12 @@ export default function Landing() {
 
         /* Right Section */
         .right-section {
-          background: #1a1a1a;
+          background: #1a0d3a;
           display: flex;
           align-items: center;
           justify-content: center;
           padding: 2rem;
+          padding-top: 4rem;
           width: 100%;
           height: 100%;
           box-sizing: border-box;

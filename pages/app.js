@@ -95,6 +95,7 @@ export default function Home() {
   const [endTime, setEndTime] = useState('00:00:10');
   const [videoDuration, setVideoDuration] = useState(0);
   const [trimRanges, setTrimRanges] = useState([{ id: 1, start: '00:00:00', end: '00:00:10' }]);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   
   
   
@@ -916,19 +917,27 @@ export default function Home() {
   return (
     <>
       <Head>
-        <title>VideoCraft - Dashboard</title>
+        <title>SubCut - Dashboard</title>
         <meta name="description" content="Professional video editing tools - trimming and subtitle generation" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </Head>
 
       <div className="app-layout">
 
+        {/* Mobile Menu Button */}
+        <button 
+          className="mobile-menu-btn"
+          onClick={() => setSidebarOpen(!sidebarOpen)}
+        >
+          ☰
+        </button>
+
         {/* Sidebar */}
-        <div className="sidebar">
+        <div className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
           <div className="sidebar-header">
               <div className="logo">
                 <div className="logo-icon">✦</div>
-                <span className="logo-text">VideoCraft</span>
+                <span className="logo-text">SubCut</span>
               </div>
             {currentUser && (
               <div className="user-info">
@@ -2403,8 +2412,8 @@ export default function Home() {
           left: 0;
           width: 320px;
           height: 100vh;
-          background: #000000 !important;
-          border-right: 1px solid #333333;
+          background: linear-gradient(180deg, #0f0519 0%, #1a0d3a 50%, #0f0519 100%) !important;
+          border-right: 1px solid #2d1b69;
           display: flex;
           flex-direction: column;
           z-index: 99;
@@ -2413,7 +2422,7 @@ export default function Home() {
 
         .sidebar-header {
           padding: 1.5rem;
-          background: #000000;
+          background: transparent;
         }
 
         .user-info {
@@ -2462,7 +2471,7 @@ export default function Home() {
         .search-container {
           padding: 1rem;
           border-bottom: none;
-          background: #000000;
+          background: transparent;
         }
 
         .search-input {
@@ -2508,13 +2517,13 @@ export default function Home() {
         .sidebar-nav {
           flex: 1;
           padding: 1rem 0;
-          background: #000000;
+          background: transparent;
         }
 
         .sidebar-footer {
           padding: 1rem;
           border-top: none;
-          background: #000000;
+          background: transparent;
         }
 
         .sidebar-bottom {
@@ -2795,7 +2804,7 @@ export default function Home() {
           overflow-y: auto;
           padding: 2rem;
           margin-left: 320px;
-          background: #000000;
+          background: #0a0412;
           min-height: 100vh;
         }
 
@@ -5281,6 +5290,116 @@ export default function Home() {
             grid-template-columns: 1fr;
             gap: 0.75rem;
           }
+        }
+
+        /* Mobile Menu Button */
+        .mobile-menu-btn {
+          display: none;
+          position: fixed;
+          top: 1rem;
+          left: 1rem;
+          z-index: 1001;
+          background: #4a2c96;
+          color: white;
+          border: none;
+          padding: 0.75rem;
+          border-radius: 8px;
+          font-size: 1.25rem;
+          cursor: pointer;
+          box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3);
+          transition: all 0.3s ease;
+        }
+
+        .mobile-menu-btn:hover {
+          background: #2d1b69;
+          transform: translateY(-2px);
+        }
+
+        /* Main Responsive Design */
+        @media (max-width: 1024px) {
+          .sidebar {
+            width: 280px;
+          }
+          
+          .main-content {
+            margin-left: 280px;
+          }
+        }
+
+        @media (max-width: 768px) {
+          .mobile-menu-btn {
+            display: block;
+          }
+          
+          .sidebar {
+            width: 100%;
+            height: 100vh;
+            position: fixed;
+            top: 0;
+            left: 0;
+            transform: translateX(-100%);
+            transition: transform 0.3s ease;
+            z-index: 1000;
+          }
+          
+          .sidebar.open {
+            transform: translateX(0);
+          }
+          
+          .sidebar-header {
+            justify-content: flex-end;
+          }
+          
+          .main-content {
+            margin-left: 0;
+            padding: 1rem;
+          }
+          
+          .service-content {
+            padding: 1rem;
+          }
+          
+          .form-container {
+            padding: 1rem;
+          }
+          
+          .submit-button {
+            padding: 0.875rem 1.5rem;
+            font-size: 0.8rem;
+          }
+          
+          .trim-inputs {
+            grid-template-columns: 1fr;
+            gap: 0.75rem;
+          }
+        }
+
+        @media (max-width: 480px) {
+          .main-content {
+            padding: 0.75rem;
+          }
+          
+          .service-content {
+            padding: 0.75rem;
+          }
+          
+          .form-container {
+            padding: 0.75rem;
+          }
+          
+          .submit-button {
+            padding: 0.75rem 1.25rem;
+            font-size: 0.75rem;
+          }
+          
+          .file-input-wrapper {
+            padding: 1.5rem 1rem;
+          }
+          
+          .time-input {
+            font-size: 0.875rem;
+          }
+        }
 
           .enhancement-controls,
           .image-comparison,
