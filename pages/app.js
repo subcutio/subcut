@@ -722,7 +722,7 @@ export default function Home() {
     setDownloadLoading(true);
 
     try {
-      const response = await fetch('/api/youtube-download', {
+        const response = await fetch('/api/youtube-download-simple', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -771,7 +771,7 @@ export default function Home() {
       formData.append('size', selectedSize);
       formData.append('mode', resizeMode);
 
-      const response = await fetch('/api/resize-new', {
+        const response = await fetch('/api/resize-simple', {
         method: 'POST',
         body: formData,
       });
@@ -855,7 +855,7 @@ export default function Home() {
       formData.append('video', trimmerFile);
       formData.append('trimRanges', JSON.stringify(trimRanges));
 
-      const response = await fetch('/api/trim-video', {
+        const response = await fetch('/api/trim-simple', {
         method: 'POST',
         body: formData,
       });
@@ -2071,7 +2071,7 @@ export default function Home() {
                       <label htmlFor="download-url">Video URL</label>
                       <input
                         id="download-url"
-                        type="url"
+                        type="text"
                         value={downloadUrl}
                         onChange={(e) => setDownloadUrl(e.target.value)}
                         placeholder="Paste video URL here (YouTube, TikTok, Instagram, X, etc.)"

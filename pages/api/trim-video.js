@@ -83,8 +83,17 @@ export default async function handler(req, res) {
     console.log('Processing video trim:', originalName);
     console.log('Trim Ranges:', trimRangesData);
 
-    // Parse trim ranges
-    const trimRanges = JSON.parse(trimRangesData);
+    // Parse trim ranges with error handling
+    let trimRanges;
+    try {
+      trimRanges = JSON.parse(trimRangesData);
+    } catch (error) {
+      console.error('Error parsing trim ranges:', error);
+      return res.status(400).json({ 
+        error: "Invalid trim ranges format", 
+        details: "Please provide valid JSON for trim ranges" 
+      });
+    }
     
     // Validate all trim ranges
     for (const range of trimRanges) {

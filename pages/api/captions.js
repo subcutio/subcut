@@ -44,8 +44,25 @@ export default async function handler(req, res) {
     const brandTone = Array.isArray(fields.brandTone) ? fields.brandTone[0] : fields.brandTone || 'professional';
     const targetAudience = Array.isArray(fields.targetAudience) ? fields.targetAudience[0] : fields.targetAudience || 'general';
     const customPrompt = Array.isArray(fields.customPrompt) ? fields.customPrompt[0] : fields.customPrompt || '';
-    const selectedPlatforms = JSON.parse(Array.isArray(fields.selectedPlatforms) ? fields.selectedPlatforms[0] : fields.selectedPlatforms || '["instagram", "tiktok", "twitter", "linkedin", "facebook", "youtube"]');
-    const userProfile = JSON.parse(Array.isArray(fields.userProfile) ? fields.userProfile[0] : fields.userProfile || '{}');
+    // Safely parse JSON fields with error handling
+    let selectedPlatforms;
+    let userProfile;
+    
+    try {
+      const platformsData = Array.isArray(fields.selectedPlatforms) ? fields.selectedPlatforms[0] : fields.selectedPlatforms || '["instagram", "tiktok", "twitter", "linkedin", "facebook", "youtube"]';
+      selectedPlatforms = JSON.parse(platformsData);
+    } catch (error) {
+      console.warn('Error parsing selectedPlatforms, using default:', error);
+      selectedPlatforms = ["instagram", "tiktok", "twitter", "linkedin", "facebook", "youtube"];
+    }
+    
+    try {
+      const profileData = Array.isArray(fields.userProfile) ? fields.userProfile[0] : fields.userProfile || '{}';
+      userProfile = JSON.parse(profileData);
+    } catch (error) {
+      console.warn('Error parsing userProfile, using default:', error);
+      userProfile = {};
+    }
     
     console.log('Processing caption generation for:', originalName || 'image only', 'Language:', language);
     console.log('Caption settings:', { captionStyle, brandTone, targetAudience, customPrompt: customPrompt ? 'Yes' : 'No' });

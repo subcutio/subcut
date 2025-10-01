@@ -7,7 +7,9 @@ const execAsync = promisify(exec);
 
 export const config = {
   api: {
-    bodyParser: true,
+    bodyParser: {
+      sizeLimit: '10mb',
+    },
   },
 };
 
@@ -140,36 +142,36 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const { url } = req.body;
-
-  if (!url) {
-    return res.status(400).json({ error: "Video URL is required" });
-  }
-
-  // Enhanced URL validation for multiple platforms
-  const supportedPlatforms = [
-    'youtube.com', 'youtu.be', 'vimeo.com', 'twitter.com', 'x.com', 
-    'tiktok.com', 'instagram.com', 'facebook.com', 'twitch.tv',
-    'dailymotion.com', 'rumble.com', 'bitchute.com'
-  ];
-  
-  const isValidUrl = supportedPlatforms.some(platform => url.includes(platform));
-  
-  if (!isValidUrl) {
-    return res.status(400).json({ 
-      error: "Please provide a valid video URL from supported platforms",
-      supportedPlatforms: supportedPlatforms
-    });
-  }
-
-  const uploadsDir = path.join(process.cwd(), 'uploads');
-  
-  // Ensure uploads directory exists
-  if (!fs.existsSync(uploadsDir)) {
-    fs.mkdirSync(uploadsDir, { recursive: true });
-  }
-
   try {
+    const { url } = req.body;
+
+    if (!url) {
+      return res.status(400).json({ error: "Video URL is required" });
+    }
+
+    // Enhanced URL validation for multiple platforms
+    const supportedPlatforms = [
+      'youtube.com', 'youtu.be', 'vimeo.com', 'twitter.com', 'x.com', 
+      'tiktok.com', 'instagram.com', 'facebook.com', 'twitch.tv',
+      'dailymotion.com', 'rumble.com', 'bitchute.com'
+    ];
+    
+    const isValidUrl = supportedPlatforms.some(platform => url.includes(platform));
+    
+    if (!isValidUrl) {
+      return res.status(400).json({ 
+        error: "Please provide a valid video URL from supported platforms",
+        supportedPlatforms: supportedPlatforms
+      });
+    }
+
+    const uploadsDir = path.join(process.cwd(), 'uploads');
+    
+    // Ensure uploads directory exists
+    if (!fs.existsSync(uploadsDir)) {
+      fs.mkdirSync(uploadsDir, { recursive: true });
+    }
+
     console.log(`Processing video download request: ${url}`);
     
     // Download the video
